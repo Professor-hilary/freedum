@@ -65,6 +65,7 @@ INSTALLED_APPS = [
 
     "taxonomy.apps.TaxonomyConfig",
     "profiles.apps.ProfilesConfig",
+    "organizations.apps.OrganizationsConfig",
     "django_icons",
     "base.apps.BaseConfig",
     "rest_framework",
