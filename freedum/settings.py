@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
 
+    "taxonomy.apps.TaxonomyConfig",
     "django_icons",
     "base.apps.BaseConfig",
     "rest_framework",
