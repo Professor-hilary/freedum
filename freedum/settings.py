@@ -64,6 +64,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
 
     "taxonomy.apps.TaxonomyConfig",
+    "profiles.apps.ProfilesConfig",
     "django_icons",
     "base.apps.BaseConfig",
     "rest_framework",
