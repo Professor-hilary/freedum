@@ -69,6 +69,7 @@ INSTALLED_APPS = [
     "publishing.apps.PublishingConfig",
     "portfolio.apps.PortfolioConfig",
     "community.apps.CommunityConfig",
+    "moderation.apps.ModerationConfig",
     "django_icons",
     "base.apps.BaseConfig",
     "rest_framework",
