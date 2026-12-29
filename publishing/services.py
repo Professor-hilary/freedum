@@ -3,6 +3,8 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.db.models import Max
 
+from governance.models import GovernanceAssignment
+from governance.services import has_active_governance_role
 from organizations.models import Membership
 from profiles.models import Profile
 from taxonomy.models import EditorialDivision, Tag
@@ -23,6 +25,21 @@ ORGANIZATION_EDITOR_ROLES = {
 }
 
 
+def _require_division_editor(actor, division):
+    is_division_editor = EditorialAssignment.objects.filter(
+        profile__user=actor,
+        division=division,
+        role=EditorialAssignment.Role.DIVISION_EDITOR,
+        revoked_at__isnull=True,
+    ).exists()
+
+    if not is_division_editor:
+        raise ValidationError(
+            "Only an active Division Editor appointed to this division "
+            "may perform this editorial action."
+        )
+
+
 def _require_authenticated_actor(actor):
     if not actor or not actor.is_authenticated:
         raise ValidationError("An authenticated user is required.")
@@ -32,17 +49,23 @@ def _require_editorial_manager(actor, division, target_role):
     """
     Enforce Freedum editorial appointment authority.
 
-    Superusers may manage all editorial assignments.
+    Governance Administrators may appoint and revoke editorial
+    assignments across divisions.
 
-    Active division editors may manage reviewer assignments
+    Active Division Editors may appoint and revoke reviewers
     only within their own division.
     """
-    if actor.is_superuser:
+    is_governance_administrator = has_active_governance_role(
+        actor,
+        GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
+    )
+
+    if is_governance_administrator:
         return
 
     if target_role != EditorialAssignment.Role.REVIEWER:
         raise ValidationError(
-            "Only Freedum administrators may appoint or revoke " "division editors."
+            "Only Governance Administrators may appoint or revoke " "Division Editors."
         )
 
     is_division_editor = EditorialAssignment.objects.filter(
@@ -313,20 +336,21 @@ def submit_article_review(*, article, decision, feedback="", actor):
     if not isinstance(article, Article):
         raise ValidationError("A valid article is required.")
 
-    valid_decisions = {
-        choice
-        for choice, _label in ArticleReview.Decision.choices
-    }
+    valid_decisions = {choice for choice, _label in ArticleReview.Decision.choices}
 
     if decision not in valid_decisions:
         raise ValidationError("A valid review decision is required.")
 
     feedback = feedback.strip()
 
-    if decision in {
-        ArticleReview.Decision.REVISION_REQUESTED,
-        ArticleReview.Decision.REJECTED,
-    } and not feedback:
+    if (
+        decision
+        in {
+            ArticleReview.Decision.REVISION_REQUESTED,
+            ArticleReview.Decision.REJECTED,
+        }
+        and not feedback
+    ):
         raise ValidationError(
             "Feedback is required when requesting revisions or rejecting an article."
         )
@@ -335,8 +359,7 @@ def submit_article_review(*, article, decision, feedback="", actor):
 
     try:
         locked_article = (
-            Article.objects
-            .select_for_update(of=("self",))
+            Article.objects.select_for_update(of=("self",))
             .select_related("author")
             .get(pk=article.pk)
         )
@@ -351,14 +374,10 @@ def submit_article_review(*, article, decision, feedback="", actor):
     review_round = locked_article.current_review_round
 
     if review_round < 1:
-        raise ValidationError(
-            "The article does not have a valid review round."
-        )
+        raise ValidationError("The article does not have a valid review round.")
 
     if reviewer.pk == locked_article.author_id:
-        raise ValidationError(
-            "An article's author cannot review their own article."
-        )
+        raise ValidationError("An article's author cannot review their own article.")
 
     has_assignment = ArticleReviewAssignment.objects.filter(
         article=locked_article,
@@ -373,9 +392,7 @@ def submit_article_review(*, article, decision, feedback="", actor):
 
     status_by_decision = {
         ArticleReview.Decision.APPROVED: Article.Status.APPROVED,
-        ArticleReview.Decision.REVISION_REQUESTED: (
-            Article.Status.REVISION_REQUESTED
-        ),
+        ArticleReview.Decision.REVISION_REQUESTED: (Article.Status.REVISION_REQUESTED),
         ArticleReview.Decision.REJECTED: Article.Status.REJECTED,
     }
 
@@ -390,9 +407,7 @@ def submit_article_review(*, article, decision, feedback="", actor):
             )
 
             locked_article.status = status_by_decision[decision]
-            locked_article.save(
-                update_fields=["status", "updated_at"]
-            )
+            locked_article.save(update_fields=["status", "updated_at"])
 
     except IntegrityError:
         raise ValidationError(
@@ -419,29 +434,40 @@ def publish_article(*, article, actor):
         raise ValidationError("A valid article is required.")
 
     try:
-        locked_article = (
-            Article.objects.select_for_update(of=("self",))
-            .get(pk=article.pk)
+        locked_article = Article.objects.select_for_update(of=("self",)).get(
+            pk=article.pk
         )
     except Article.DoesNotExist:
         raise ValidationError("The article does not exist.")
 
     if locked_article.status != Article.Status.APPROVED:
+        raise ValidationError("Only approved articles can be published.")
+
+    # Authors must never make the final publication decision
+    # on their own work, regardless of their editorial privileges.
+    if locked_article.author.user_id == actor.pk:
+        raise ValidationError("Authors cannot publish their own articles.")
+
+    # Anyone who has reviewed this article in any review round
+    # is excluded from making its final publication decision.
+    has_reviewed_article = ArticleReview.objects.filter(
+        article=locked_article,
+        reviewer__user_id=actor.pk,
+    ).exists()
+
+    if has_reviewed_article:
         raise ValidationError(
-            "Only approved articles can be published."
+            "A reviewer cannot publish an article they have reviewed."
         )
 
     # Lock the division to serialize publication against
     # editorial appointment and revocation operations.
     try:
-        division = (
-            EditorialDivision.objects.select_for_update()
-            .get(pk=locked_article.division_id)
+        division = EditorialDivision.objects.select_for_update().get(
+            pk=locked_article.division_id
         )
     except EditorialDivision.DoesNotExist:
-        raise ValidationError(
-            "The article's editorial division does not exist."
-        )
+        raise ValidationError("The article's editorial division does not exist.")
 
     if not division.is_active:
         raise ValidationError(
@@ -458,8 +484,8 @@ def publish_article(*, article, actor):
 
         if not is_division_editor:
             raise ValidationError(
-                "You do not have publication authority "
-                "in this editorial division."
+                "Only an active Division Editor appointed to this division "
+                "may publish its articles."
             )
 
     locked_article.status = Article.Status.PUBLISHED
@@ -476,6 +502,7 @@ def publish_article(*, article, actor):
     )
 
     return locked_article
+
 
 def _get_active_tags(tags):
     tag_ids = {tag.pk for tag in tags}

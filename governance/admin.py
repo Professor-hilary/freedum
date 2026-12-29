@@ -1,4 +1,3 @@
-
 from django.contrib import admin
 
 from .models import (
@@ -12,10 +11,24 @@ from .models import (
 
 
 class GovernanceReadOnlyAdmin(admin.ModelAdmin):
+    """
+    Governance records are managed through the institutional interface
+    and governance services, not through Django's generic admin.
+    """
+
+    view_roles = ()
+
+    def has_view_permission(self, request, obj=None):
+        if not request.user.is_authenticated:
+            return False
+
+        return request.user.governance_assignments.filter(
+            revoked_at__isnull=True,
+            role__in=self.view_roles,
+        ).exists()
+
     def has_module_permission(self, request):
-        return request.user.is_superuser or self.has_view_permission(
-            request
-        )
+        return self.has_view_permission(request)
 
     def has_add_permission(self, request):
         return False
@@ -29,6 +42,15 @@ class GovernanceReadOnlyAdmin(admin.ModelAdmin):
 
 @admin.register(GovernancePolicy)
 class GovernancePolicyAdmin(GovernanceReadOnlyAdmin):
+    view_roles = (
+        "governance_administrator",
+        "policy_author",
+        "policy_reviewer",
+        "policy_approver",
+        "policy_adopter",
+        "governance_auditor",
+    )
+
     list_display = (
         "title",
         "policy_type",
@@ -40,25 +62,11 @@ class GovernancePolicyAdmin(GovernanceReadOnlyAdmin):
     search_fields = ("title", "slug", "description")
     ordering = ("title",)
 
-    def has_view_permission(self, request, obj=None):
-        return (
-            request.user.is_superuser
-            or request.user.governance_assignments.filter(
-                revoked_at__isnull=True,
-                role__in=[
-                    "governance_administrator",
-                    "policy_author",
-                    "policy_reviewer",
-                    "policy_approver",
-                    "policy_adopter",
-                    "governance_auditor",
-                ],
-            ).exists()
-        )
-
 
 @admin.register(GovernancePolicyVersion)
 class GovernancePolicyVersionAdmin(GovernanceReadOnlyAdmin):
+    view_roles = GovernancePolicyAdmin.view_roles
+
     list_display = (
         "policy",
         "version_number",
@@ -70,14 +78,11 @@ class GovernancePolicyVersionAdmin(GovernanceReadOnlyAdmin):
     search_fields = ("policy__title", "title", "content")
     ordering = ("policy", "-version_number")
 
-    def has_view_permission(self, request, obj=None):
-        return GovernancePolicyAdmin.has_view_permission(
-            self, request, obj
-        )
-
 
 @admin.register(GovernanceAssignment)
 class GovernanceAssignmentAdmin(GovernanceReadOnlyAdmin):
+    view_roles = ("governance_administrator",)
+
     list_display = (
         "user",
         "role",
@@ -88,18 +93,11 @@ class GovernanceAssignmentAdmin(GovernanceReadOnlyAdmin):
     list_filter = ("role", "revoked_at")
     search_fields = ("user__username", "user__email")
 
-    def has_view_permission(self, request, obj=None):
-        return (
-            request.user.is_superuser
-            or request.user.governance_assignments.filter(
-                role="governance_administrator",
-                revoked_at__isnull=True,
-            ).exists()
-        )
-
 
 @admin.register(GovernanceDecision)
 class GovernanceDecisionAdmin(GovernanceReadOnlyAdmin):
+    view_roles = GovernancePolicyAdmin.view_roles
+
     list_display = (
         "reference",
         "decision_type",
@@ -110,14 +108,15 @@ class GovernanceDecisionAdmin(GovernanceReadOnlyAdmin):
     list_filter = ("decision_type", "outcome")
     search_fields = ("reference", "rationale")
 
-    def has_view_permission(self, request, obj=None):
-        return GovernancePolicyAdmin.has_view_permission(
-            self, request, obj
-        )
-
 
 @admin.register(ConflictOfInterest)
 class ConflictOfInterestAdmin(GovernanceReadOnlyAdmin):
+    view_roles = (
+        "governance_administrator",
+        "conflict_officer",
+        "governance_auditor",
+    )
+
     list_display = (
         "id",
         "declarant",
@@ -132,22 +131,14 @@ class ConflictOfInterestAdmin(GovernanceReadOnlyAdmin):
         "affected_parties",
     )
 
-    def has_view_permission(self, request, obj=None):
-        return (
-            request.user.is_superuser
-            or request.user.governance_assignments.filter(
-                revoked_at__isnull=True,
-                role__in=[
-                    "governance_administrator",
-                    "conflict_officer",
-                    "governance_auditor",
-                ],
-            ).exists()
-        )
-
 
 @admin.register(GovernanceAuditEvent)
 class GovernanceAuditEventAdmin(GovernanceReadOnlyAdmin):
+    view_roles = (
+        "governance_administrator",
+        "governance_auditor",
+    )
+
     list_display = (
         "event_type",
         "actor",
@@ -158,15 +149,3 @@ class GovernanceAuditEventAdmin(GovernanceReadOnlyAdmin):
     list_filter = ("event_type",)
     search_fields = ("description", "actor__username")
     ordering = ("-created_at",)
-
-    def has_view_permission(self, request, obj=None):
-        return (
-            request.user.is_superuser
-            or request.user.governance_assignments.filter(
-                revoked_at__isnull=True,
-                role__in=[
-                    "governance_administrator",
-                    "governance_auditor",
-                ],
-            ).exists()
-        )

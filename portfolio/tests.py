@@ -7,11 +7,7 @@ from django.utils import timezone
 from organizations.models import Membership, Organization
 from profiles.models import Profile
 from taxonomy.models import EditorialDivision
-from portfolio.models import ProjectUpdate
-from portfolio.services import (
-    create_project_update,
-    can_view_project_update,
-)
+
 
 from .models import (
     Project,

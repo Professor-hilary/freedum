@@ -167,3 +167,7 @@ Thumbs.db
 
 # Local virtual environment
 env/
+
+# Frontend dependencies and generated assets
+node_modules/
+static/build/

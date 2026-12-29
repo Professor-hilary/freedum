@@ -1,0 +1,138 @@
+{% extends "governance/base.html" %}
+
+{% block title %}Institutional Appointments | Freedum{% endblock %}
+
+{% block governance_content %}
+<section class="page-section">
+    <header class="page-header">
+        <p class="eyebrow">Institutional Governance</p>
+        <h1>Appointment register</h1>
+        <p>
+            Record, review and revoke formal institutional governance
+            appointments.
+        </p>
+    </header>
+
+    {% if messages %}
+        {% for message in messages %}
+            <p class="notice">{{ message }}</p>
+        {% endfor %}
+    {% endif %}
+
+    <p>
+        <a href="{% url 'governance:dashboard' %}">Governance dashboard</a>
+    </p>
+
+    <section>
+        <h2>Make an appointment</h2>
+
+        <form method="post">
+            {% csrf_token %}
+
+            {{ form.non_field_errors }}
+
+            <div>
+                {{ form.user.label_tag }}
+                {{ form.user }}
+                {{ form.user.errors }}
+            </div>
+
+            <div>
+                {{ form.role.label_tag }}
+                {{ form.role }}
+                {{ form.role.errors }}
+            </div>
+
+            <button type="submit">Record appointment</button>
+        </form>
+    </section>
+
+    <section>
+        <h2>Active appointments</h2>
+
+        {% if active_assignments %}
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Appointee</th>
+                            <th>Role</th>
+                            <th>Appointed by</th>
+                            <th>Date</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for assignment in active_assignments %}
+                            <tr>
+                                <td>{{ assignment.user }}</td>
+                                <td>{{ assignment.get_role_display }}</td>
+                                <td>{{ assignment.assigned_by }}</td>
+                                <td>{{ assignment.assigned_at|date:"d M Y" }}</td>
+                                <td>
+                                    <form
+                                        method="post"
+                                        action="{% url 'governance:revoke_appointment' assignment.pk %}"
+                                    >
+                                        {% csrf_token %}
+                                        <label for="reason-{{ assignment.pk }}">
+                                            Revocation reason
+                                        </label>
+                                        <textarea
+                                            id="reason-{{ assignment.pk }}"
+                                            name="reason"
+                                            rows="2"
+                                            minlength="10"
+                                            maxlength="2000"
+                                            required
+                                        ></textarea>
+                                        <button type="submit">
+                                            Revoke appointment
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p>There are no active appointments.</p>
+        {% endif %}
+    </section>
+
+    <section>
+        <h2>Appointment history</h2>
+        <p>Previously revoked appointments remain in the institutional record.</p>
+
+        {% if revoked_assignments %}
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Former appointee</th>
+                            <th>Role</th>
+                            <th>Appointed</th>
+                            <th>Revoked by</th>
+                            <th>Revoked</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for assignment in revoked_assignments %}
+                            <tr>
+                                <td>{{ assignment.user }}</td>
+                                <td>{{ assignment.get_role_display }}</td>
+                                <td>{{ assignment.assigned_at|date:"d M Y" }}</td>
+                                <td>{{ assignment.revoked_by }}</td>
+                                <td>{{ assignment.revoked_at|date:"d M Y" }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p>No revoked appointments have been recorded.</p>
+        {% endif %}
+    </section>
+</section>
+{% endblock %}

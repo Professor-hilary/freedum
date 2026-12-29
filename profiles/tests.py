@@ -62,7 +62,7 @@ class ProfileRegistrationTests(TestCase):
             },
         )
 
-        self.assertRedirects(response, reverse("home"))
+        self.assertRedirects(response, reverse("workspace"))
 
         user = User.objects.get(username="newcontributor")
 

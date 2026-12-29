@@ -70,6 +70,7 @@ INSTALLED_APPS = [
     "portfolio.apps.PortfolioConfig",
     "community.apps.CommunityConfig",
     "moderation.apps.ModerationConfig",
+    "governance.apps.GovernanceConfig",
     "django_icons",
     "base.apps.BaseConfig",
     "rest_framework",
@@ -281,3 +282,13 @@ X_FRAME_OPTIONS = "DENY"
 
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
+
+EMAIL_BACKEND = os.environ.get(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.console.EmailBackend",
+)
+
+DEFAULT_FROM_EMAIL = os.environ.get(
+    "DEFAULT_FROM_EMAIL",
+    "Freedum Accounts <accounts@freedum.test>",
+)

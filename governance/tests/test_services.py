@@ -40,6 +40,12 @@ class GovernanceServiceTestCase(TestCase):
             password="test-password",
         )
 
+        GovernanceAssignment.objects.create(
+            user=self.admin,
+            role=GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
+            assigned_by=self.admin,
+        )
+
         self.author = User.objects.create_user(
             username="policy_author",
             email="author@example.com",
@@ -132,32 +138,77 @@ class GovernanceServiceTestCase(TestCase):
             rationale="The policy meets institutional requirements.",
         )
 
-    def test_superuser_can_bootstrap_governance_roles(self):
-        assignment = assign_governance_role(
-            actor=self.admin,
-            user=self.outsider,
-            role=GovernanceAssignment.Role.POLICY_AUTHOR,
+    #     def test_superuser_can_bootstrap_governance_roles(self):
+    #         assignment = assign_governance_role(
+    #             actor=self.admin,
+    #             user=self.outsider,
+    #             role=GovernanceAssignment.Role.POLICY_AUTHOR,
+    #         )
+    #
+    #         self.assertTrue(assignment.is_active)
+    #
+    #     def test_non_authorized_user_cannot_assign_roles(self):
+    #         with self.assertRaises(PermissionDenied):
+    #             assign_governance_role(
+    #                 actor=self.outsider,
+    #                 user=self.outsider,
+    #                 role=GovernanceAssignment.Role.POLICY_AUTHOR,
+    #             )
+    #
+    #     def test_users_cannot_appoint_themselves(self):
+    #         with self.assertRaises(ValidationError):
+    #             assign_governance_role(
+    #                 actor=self.admin,
+    #                 user=self.admin,
+    #                 role=GovernanceAssignment.Role.POLICY_AUTHOR,
+    #             )
+    #
+    #     def test_only_superuser_can_appoint_governance_administrator(self):
+    #         manager = User.objects.create_user(
+    #             username="governance_manager",
+    #             password="test-password",
+    #         )
+    #
+    #         self.assign(
+    #             manager,
+    #             GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
+    #         )
+    #
+    #         target = User.objects.create_user(
+    #             username="new_governance_admin",
+    #             email="new_governance_admin@example.com",
+    #             password="test-password",
+    #         )
+    #
+    #         with self.assertRaises(PermissionDenied):
+    #             assign_governance_role(
+    #                 actor=manager,
+    #                 user=target,
+    #                 role=GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
+    #             )
+    def test_governance_administrator_can_appoint_governance_roles(self):
+        assignment = self.assign(
+            self.outsider,
+            GovernanceAssignment.Role.POLICY_AUTHOR,
         )
 
         self.assertTrue(assignment.is_active)
 
-    def test_non_authorized_user_cannot_assign_roles(self):
+    def test_superuser_without_governance_appointment_has_no_authority(self):
+        technical_admin = User.objects.create_superuser(
+            username="technical_admin",
+            email="technical_admin@example.com",
+            password="test-password",
+        )
+
         with self.assertRaises(PermissionDenied):
             assign_governance_role(
-                actor=self.outsider,
+                actor=technical_admin,
                 user=self.outsider,
                 role=GovernanceAssignment.Role.POLICY_AUTHOR,
             )
 
-    def test_users_cannot_appoint_themselves(self):
-        with self.assertRaises(ValidationError):
-            assign_governance_role(
-                actor=self.admin,
-                user=self.admin,
-                role=GovernanceAssignment.Role.POLICY_AUTHOR,
-            )
-
-    def test_only_superuser_can_appoint_governance_administrator(self):
+    def test_governance_administrator_can_appoint_another_administrator(self):
         manager = User.objects.create_user(
             username="governance_manager",
             password="test-password",
@@ -174,12 +225,60 @@ class GovernanceServiceTestCase(TestCase):
             password="test-password",
         )
 
-        with self.assertRaises(PermissionDenied):
+        assignment = assign_governance_role(
+            actor=manager,
+            user=target,
+            role=GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
+        )
+
+        self.assertTrue(assignment.is_active)
+        self.assertEqual(assignment.user, target)
+
+    def test_governance_administrator_cannot_appoint_themselves(self):
+        with self.assertRaises(ValidationError):
             assign_governance_role(
-                actor=manager,
-                user=target,
+                actor=self.admin,
+                user=self.admin,
                 role=GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
             )
+
+    def test_governance_administrator_can_revoke_another_administrator(self):
+        manager = User.objects.create_user(
+            username="second_governance_admin",
+            password="test-password",
+        )
+
+        assignment = self.assign(
+            manager,
+            GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
+        )
+
+        revoke_governance_role(
+            actor=self.admin,
+            assignment_id=assignment.pk,
+            reason="Appointment concluded.",
+        )
+
+        assignment.refresh_from_db()
+
+        self.assertFalse(assignment.is_active)
+        self.assertEqual(assignment.revoked_by, self.admin)
+
+    def test_non_administrator_cannot_revoke_governance_appointments(self):
+        assignment = GovernanceAssignment.objects.get(
+            user=self.author,
+            role=GovernanceAssignment.Role.POLICY_AUTHOR,
+        )
+
+        with self.assertRaises(PermissionDenied):
+            revoke_governance_role(
+                actor=self.outsider,
+                assignment_id=assignment.pk,
+                reason="Unauthorized revocation attempt.",
+            )
+
+        assignment.refresh_from_db()
+        self.assertTrue(assignment.is_active)
 
     def test_revocation_preserves_appointment_history(self):
         assignment = GovernanceAssignment.objects.get(
@@ -646,53 +745,52 @@ class GovernanceServiceTestCase(TestCase):
             actor=self.author,
             description="Potential conflict requiring assessment.",
         )
-    
+
         with self.assertRaises(ValidationError):
             assess_conflict(
                 actor=self.conflict_officer,
                 conflict_id=conflict.pk,
                 status=ConflictOfInterest.Status.DISMISSED,
             )
-    
+
         conflict.refresh_from_db()
         self.assertEqual(
             conflict.status,
             ConflictOfInterest.Status.DECLARED,
         )
         self.assertIsNone(conflict.resolved_at)
-    
-    
+
     def test_conflict_can_be_dismissed_through_resolution(self):
         conflict = declare_conflict(
             actor=self.author,
             description="Potential conflict requiring formal dismissal.",
         )
-    
+
         assess_conflict(
             actor=self.conflict_officer,
             conflict_id=conflict.pk,
             status=ConflictOfInterest.Status.ACCEPTED,
         )
-    
+
         resolve_conflict(
             actor=self.conflict_officer,
             conflict_id=conflict.pk,
             resolution_notes="The declaration was reviewed and found inapplicable.",
             dismissed=True,
         )
-    
+
         conflict.refresh_from_db()
-    
+
         self.assertEqual(
             conflict.status,
             ConflictOfInterest.Status.DISMISSED,
         )
         self.assertEqual(conflict.resolved_by, self.conflict_officer)
         self.assertIsNotNone(conflict.resolved_at)
-    
+
         audit_event = GovernanceAuditEvent.objects.filter(
             event_type=GovernanceAuditEvent.EventType.CONFLICT_RESOLVED,
             conflict=conflict,
         ).latest("created_at")
-    
+
         self.assertIn("Dismissed", audit_event.description)

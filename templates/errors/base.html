@@ -1,0 +1,35 @@
+{% extends "public/base.html" %}
+{% load static %}
+
+{% block extra_head %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'css/errors.css' %}">
+{% endblock %}
+
+{% block content %}
+    <section class="fd-error-page" aria-labelledby="fd-error-title">
+        <div class="fd-error-content">
+            <p class="fd-error-code">
+                {% block error_code %}{% endblock %}
+            </p>
+
+            <h1 id="fd-error-title" class="fd-error-title">
+                {% block error_title %}{% endblock %}
+            </h1>
+
+            <p class="fd-error-message">
+                {% block error_message %}{% endblock %}
+            </p>
+
+            <nav class="fd-error-actions" aria-label="Error page navigation">
+                <a class="fd-error-primary" href="{% url 'home' %}">
+                    Return to Freedum
+                </a>
+
+                <a class="fd-error-secondary" href="{% url 'publishing:article-list' %}">
+                    Explore publications
+                </a>
+            </nav>
+        </div>
+    </section>
+{% endblock %}

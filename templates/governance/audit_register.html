@@ -1,0 +1,77 @@
+{% extends "governance/base.html" %}
+
+{% block title %}Governance Audit Register | Freedum{% endblock %}
+
+{% block governance_content %}
+<section class="page-section">
+    <header class="page-header">
+        <p class="eyebrow">Institutional Governance</p>
+        <h1>Audit register</h1>
+        <p>
+            A chronological record of institutional governance actions.
+            Audit events are immutable.
+        </p>
+    </header>
+
+    <p>
+        <a href="{% url 'governance:dashboard' %}">Governance dashboard</a>
+    </p>
+
+    <form method="get">
+        <label for="event_type">Filter by event type</label>
+        <select name="event_type" id="event_type">
+            <option value="">All events</option>
+            {% for value, label in event_types %}
+                <option
+                    value="{{ value }}"
+                    {% if selected_event_type == value %}selected{% endif %}
+                >
+                    {{ label }}
+                </option>
+            {% endfor %}
+        </select>
+        <button type="submit">Apply filter</button>
+    </form>
+
+    {% if events %}
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Event</th>
+                        <th>Actor</th>
+                        <th>Description</th>
+                        <th>Related record</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for event in events %}
+                        <tr>
+                            <td>{{ event.created_at|date:"d M Y, H:i" }}</td>
+                            <td>{{ event.get_event_type_display }}</td>
+                            <td>{{ event.actor }}</td>
+                            <td>{{ event.description }}</td>
+                            <td>
+                                {% if event.assignment %}
+                                    Appointment #{{ event.assignment_id }}
+                                {% elif event.policy %}
+                                    {{ event.policy.title }}
+                                {% elif event.conflict %}
+                                    Conflict #{{ event.conflict_id }}
+                                {% elif event.decision %}
+                                    {{ event.decision.reference }}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p>No matching audit events were found.</p>
+    {% endif %}
+</section>
+{% endblock %}

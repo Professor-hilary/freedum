@@ -4,79 +4,93 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.contrib.auth import authenticate, login, logout
+from django.views.decorators.http import require_POST
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.db import transaction
 from django.core.paginator import Paginator
 from profiles.models import Profile
+
 from .models import Room, Topic, Message, User
-from .forms import RoomForm, UserForm, NewUserCreationForm
+from .forms import RoomForm, UserForm, NewUserCreationForm, LoginForm
+
+
+def _safe_auth_redirect(request):
+    redirect_to = request.POST.get("next") or request.GET.get("next")
+
+    if redirect_to and url_has_allowed_host_and_scheme(
+        url=redirect_to,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return redirect(redirect_to)
+
+    return redirect("workspace")
 
 
 def loginPage(request):
-    page = "login"
     if request.user.is_authenticated:
-        return redirect("home")
+        return _safe_auth_redirect(request)
 
-    if request.method == "POST":
-        email = request.POST.get("email")
-        password = request.POST.get("password")
+    form = LoginForm(request.POST or None)
 
-        try:
-            user = User.objects.get(email=email)
-        except:
-            messages.error(request, "User doesn't exist!")
+    if request.method == "POST" and form.is_valid():
+        email = form.cleaned_data["email"].strip().lower()
+        password = form.cleaned_data["password"]
 
-        user = authenticate(request, email=email, password=password)
+        user = authenticate(
+            request,
+            email=email,
+            password=password,
+        )
 
         if user is not None:
             login(request, user)
-            return redirect("home")
-        else:
-            messages.error(request, "Email or password does not exist")
+            return _safe_auth_redirect(request)
 
-    context = {"page": page}
+        form.add_error(None, "Email or password is incorrect.")
 
-    return render(request, "base/login_register.html", context)
+    return render(
+        request,
+        "base/login.html",
+        {
+            "form": form,
+            "next": request.POST.get("next") or request.GET.get("next", ""),
+        },
+    )
 
 
+@require_POST
 def logoutUser(request):
     logout(request)
     return redirect("home")
 
 
 def registerPage(request):
-    form = NewUserCreationForm()
+    if request.user.is_authenticated:
+        return redirect("workspace")
 
-    if request.method == "POST":
-        form = NewUserCreationForm(request.POST)
+    form = NewUserCreationForm(request.POST or None)
 
-        if form.is_valid():
-            with transaction.atomic():
-                user = form.save(commit=False)
-                user.username = user.username.lower()
-                user.name = user.email.split("@")[0]
-                user.save()
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            user = form.save()
 
-                Profile.objects.create(
-                    user=user,
-                    display_name=user.name,
-                )
+            Profile.objects.create(
+                user=user,
+                display_name=user.name,
+                is_public=False,
+            )
 
-            login(request, user)
-            return redirect("home")
+        login(request, user)
+        return redirect("workspace")
 
-        else:
-            # Extract data safely
-            username = form.cleaned_data.get("username", "")
-            email = form.cleaned_data.get("email", "")
-
-            if User.objects.filter(username=username).exists():
-                messages.error(request, "Username already exists")
-            elif User.objects.filter(email=email).exists():
-                messages.error(request, "Email already exists")
-            else:
-                messages.error(request, "Error occurred during registration")
-
-    return render(request, "base/login_register.html", {"form": form})
+    return render(
+        request,
+        "base/register.html",
+        {
+            "form": form,
+        },
+    )
 
 
 def home(request):
@@ -167,7 +181,7 @@ def createRoom(request):
         return redirect("home")
 
     context = {"form": form, "topics": topics}
-    return render(request, "base/room_form.html", context)
+    return render(request, "base/workspace.html", context)
 
 
 @login_required(login_url="/login")
@@ -188,7 +202,7 @@ def updateRoom(request, pk):
         return redirect("home")
 
     context = {"form": form, "topics": topics, "room": room}
-    return render(request, "base/room_form.html", context)
+    return render(request, "base/workspace.html", context)
 
 
 @login_required(login_url="/login")
@@ -202,7 +216,7 @@ def deleteRoom(request, pk):
         room.delete()
         return redirect("home")
 
-    return render(request, "base/delete.html", {"obj": room})
+    return render(request, "base/workspace.html", {"obj": room})
 
 
 @login_required(login_url="/login")
@@ -216,7 +230,7 @@ def deleteMessage(request, pk):
         message.delete()
         return redirect("home")
 
-    return render(request, "base/delete.html", {"obj": message})
+    return render(request, "base/workspace.html", {"obj": message})
 
 
 @login_required(login_url="/login")

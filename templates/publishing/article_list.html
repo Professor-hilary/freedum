@@ -1,0 +1,205 @@
+
+{% extends "public/base.html" %}
+
+{% block title %}
+    {% if selected_category %}
+        {{ selected_category.name }} — {{ selected_division.name }} | Freedum
+    {% elif selected_division %}
+        {{ selected_division.name }} | Freedum
+    {% else %}
+        Publications | Freedum
+    {% endif %}
+{% endblock %}
+
+{% block meta_description %}
+    Explore published ideas, research, engineering, creativity and innovation from Freedum contributors.
+{% endblock %}
+
+{% block content %}
+<div class="public-main publication-page">
+
+    <header class="publication-header">
+        <div class="publication-eyebrow">Freedum / Knowledge library</div>
+
+        {% if selected_category %}
+            <h1>{{ selected_category.name }}</h1>
+            <p>{{ selected_category.description|default:selected_division.description }}</p>
+        {% elif selected_division %}
+            <h1>{{ selected_division.name }}</h1>
+            <p>{{ selected_division.description|default:"Explore published work in this editorial area." }}</p>
+        {% else %}
+            <h1>Publications</h1>
+            <p>
+                Ideas, research and practical knowledge worth developing,
+                examining and sharing.
+            </p>
+        {% endif %}
+
+        <div class="publication-count">
+            {{ page_obj.paginator.count }}
+            {% if page_obj.paginator.count == 1 %}publication{% else %}publications{% endif %}
+        </div>
+    </header>
+
+    <section class="publication-explorer" aria-label="Explore publications">
+
+        <form class="publication-search" method="get" role="search">
+            <label for="publication-search-input">Search publications</label>
+
+            <div class="publication-search-row">
+                <input
+                    id="publication-search-input"
+                    type="search"
+                    name="q"
+                    value="{{ search_query }}"
+                    placeholder="Search titles and summaries..."
+                >
+                <button type="submit">Search</button>
+            </div>
+        </form>
+
+        <nav class="division-navigation" aria-label="Editorial divisions">
+            <a
+                href="{% url 'publishing:article-list' %}"
+                {% if not selected_division %}aria-current="page"{% endif %}
+            >
+                All publications
+            </a>
+
+            {% for division in divisions %}
+                <a
+                    href="{% url 'publishing:division' division_slug=division.slug %}"
+                    {% if selected_division.pk == division.pk %}aria-current="page"{% endif %}
+                >
+                    {{ division.name }}
+                </a>
+            {% endfor %}
+        </nav>
+
+        {% if selected_division and categories %}
+            <nav class="category-navigation" aria-label="Categories">
+                <span>Categories</span>
+
+                <a
+                    href="{% url 'publishing:division' division_slug=selected_division.slug %}"
+                    {% if not selected_category %}aria-current="page"{% endif %}
+                >
+                    All
+                </a>
+
+                {% for category in categories %}
+                    <a
+                        href="{% url 'publishing:category' division_slug=selected_division.slug category_slug=category.slug %}"
+                        {% if selected_category.pk == category.pk %}aria-current="page"{% endif %}
+                    >
+                        {{ category.name }}
+                    </a>
+                {% endfor %}
+            </nav>
+        {% endif %}
+
+    </section>
+
+    <section class="publication-results" aria-label="Publication results">
+
+        {% if articles %}
+            <div class="publication-grid">
+
+                {% for article in articles %}
+                    <article class="publication-card">
+
+                        <div class="publication-card-meta">
+                            <a href="{% url 'publishing:division' division_slug=article.division.slug %}">
+                                {{ article.division.name }}
+                            </a>
+                            <span aria-hidden="true">/</span>
+                            <a href="{% url 'publishing:category' division_slug=article.division.slug category_slug=article.category.slug %}">
+                                {{ article.category.name }}
+                            </a>
+                        </div>
+
+                        <h2>
+                            <a href="{% url 'publishing:article-detail' slug=article.slug %}">
+                                {{ article.title }}
+                            </a>
+                        </h2>
+
+                        {% if article.summary %}
+                            <p class="publication-summary">
+                                {{ article.summary|truncatewords:38 }}
+                            </p>
+                        {% else %}
+                            <p class="publication-summary">
+                                Explore this contribution to {{ article.division.name|lower }}.
+                            </p>
+                        {% endif %}
+
+                        <div class="publication-card-footer">
+                            <span>{{ article.author.display_name }}</span>
+
+                            <time datetime="{{ article.published_at|date:'c' }}">
+                                {{ article.published_at|date:"M j, Y" }}
+                            </time>
+                        </div>
+
+                    </article>
+                {% endfor %}
+
+            </div>
+
+            {% if page_obj.has_other_pages %}
+                <nav class="publication-pagination" aria-label="Publication pages">
+
+                    {% if page_obj.has_previous %}
+                        <a href="?{% if search_query %}q={{ search_query|urlencode }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">
+                            Previous
+                        </a>
+                    {% endif %}
+
+                    <span>
+                        Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                    </span>
+
+                    {% if page_obj.has_next %}
+                        <a href="?{% if search_query %}q={{ search_query|urlencode }}&amp;{% endif %}page={{ page_obj.next_page_number }}">
+                            Next
+                        </a>
+                    {% endif %}
+
+                </nav>
+            {% endif %}
+
+        {% else %}
+            <div class="publication-empty">
+
+                <span class="publication-empty-mark" aria-hidden="true">F.</span>
+
+                {% if search_query %}
+                    <h2>No matching publications</h2>
+                    <p>
+                        We couldn't find published work matching
+                        "{{ search_query }}".
+                        Try another search term.
+                    </p>
+                    <a href="{{ request.path }}" class="publication-empty-link">
+                        Clear search
+                    </a>
+                {% else %}
+                    <h2>The next idea starts here.</h2>
+                    <p>
+                        There are no publications in this area yet.
+                        Freedum is preparing a space for research,
+                        ideas and work worth sharing.
+                    </p>
+                    <a href="{% url 'home' %}" class="publication-empty-link">
+                        Return to Freedum
+                    </a>
+                {% endif %}
+
+            </div>
+        {% endif %}
+
+    </section>
+
+</div>
+{% endblock %}

@@ -1,0 +1,372 @@
+
+{% extends "public/base.html" %}
+{% load static %}
+
+{% block title %}
+    {% if editor_mode == "edit" %}
+        Edit article — Freedum
+    {% else %}
+        New article — Freedum
+    {% endif %}
+{% endblock %}
+{% block extra_head %}
+    <link rel="stylesheet" href="{% static 'css/publishing-workspace.css' %}">
+{% endblock %}
+{% block content %}
+<section class="publishing-workspace writer-workspace">
+    <form method="post" class="writer-form" data-freedum-editor>
+        {% csrf_token %}
+
+        <header class="writer-header">
+            <div>
+                <p class="workspace-eyebrow">CONTRIBUTOR WORKSPACE</p>
+                <h1>
+                    {% if editor_mode == "edit" %}
+                        Edit article
+                    {% else %}
+                        New article
+                    {% endif %}
+                </h1>
+                <p class="workspace-intro">
+                    {% if editor_mode == "edit" %}
+                        Revise your contribution. Your changes will be recorded
+                        as a new editorial revision.
+                    {% else %}
+                        Develop your ideas into a considered contribution.
+                        Your article remains a draft until you submit it for review.
+                    {% endif %}
+                </p>
+            </div>
+
+            <div class="writer-header-actions">
+                <a class="writer-cancel"
+                   href="{% url 'publishing_workspace:dashboard' %}">
+                    Cancel
+                </a>
+                <button
+                    type="submit"
+                    name="action"
+                    value="save_draft"
+                    class="workspace-button writer-save"
+                >
+                    Save draft
+                </button>
+                
+                {% if editor_mode == "edit" %}
+                    <button
+                        type="submit"
+                        name="action"
+                        value="submit_for_review"
+                        class="workspace-button"
+                    >
+                        Submit for review
+                    </button>
+                {% endif %}
+            </div>
+        </header>
+
+        {% if form.non_field_errors %}
+            <div class="writer-error-summary" role="alert">
+                {{ form.non_field_errors }}
+            </div>
+        {% endif %}
+
+        <div class="writer-layout">
+            <main class="writer-main">
+                <section class="writer-title-section">
+                    <label class="writer-field-label"
+                           for="{{ form.title.id_for_label }}">
+                        ARTICLE TITLE
+                    </label>
+                    {{ form.title }}
+                    {% if form.title.errors %}
+                        <div class="writer-field-error">{{ form.title.errors }}</div>
+                    {% endif %}
+                </section>
+
+                <section class="writer-editor-section">
+                    <div class="writer-editor-heading">
+                        <div>
+                            <h2>Article body</h2>
+                            <p>Write, structure, and refine your contribution.</p>
+                        </div>
+
+                        <div class="writer-mode-switch" role="group"
+                             aria-label="Editor display mode">
+                            <button type="button"
+                                    data-editor-mode="write"
+                                    aria-pressed="true">
+                                <span aria-hidden="true">✎</span>
+                                Write
+                            </button>
+                            <button type="button"
+                                    data-editor-mode="preview"
+                                    aria-pressed="false">
+                                <span aria-hidden="true">◉</span>
+                                Preview
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="writer-editor-frame">
+                        <div class="writer-toolbar"
+                             role="toolbar"
+                             aria-label="Article formatting">
+
+                            <div class="writer-tool-group">
+                                <button type="button" data-editor-action="bold"
+                                        aria-label="Bold" aria-pressed="false"
+                                        title="Bold (Ctrl+B)">
+                                    <strong>B</strong>
+                                </button>
+                                <button type="button" data-editor-action="italic"
+                                        aria-label="Italic" aria-pressed="false"
+                                        title="Italic (Ctrl+I)">
+                                    <em>I</em>
+                                </button>
+                                <button type="button" data-editor-action="code"
+                                        aria-label="Inline code" aria-pressed="false"
+                                        title="Inline code">
+                                    <span class="writer-code-icon">&lt;/&gt;</span>
+                                </button>
+                            </div>
+
+                            <span class="writer-toolbar-divider"></span>
+
+                            <div class="writer-tool-group">
+                                <button type="button" data-editor-action="heading-1"
+                                        aria-label="Heading 1" aria-pressed="false"
+                                        title="Heading 1">
+                                    H1
+                                </button>
+                                <button type="button" data-editor-action="heading-2"
+                                        aria-label="Heading 2" aria-pressed="false"
+                                        title="Heading 2">
+                                    H2
+                                </button>
+                                <button type="button" data-editor-action="heading-3"
+                                        aria-label="Heading 3" aria-pressed="false"
+                                        title="Heading 3">
+                                    H3
+                                </button>
+                                <button type="button" data-editor-action="paragraph"
+                                        aria-label="Paragraph"
+                                        title="Paragraph">
+                                    P
+                                </button>
+                            </div>
+
+                            <span class="writer-toolbar-divider"></span>
+
+                            <div class="writer-tool-group">
+                                <button type="button"
+                                        data-editor-action="bullet-list"
+                                        aria-label="Bulleted list"
+                                        title="Bulleted list">
+                                    • List
+                                </button>
+                                <button type="button"
+                                        data-editor-action="ordered-list"
+                                        aria-label="Numbered list"
+                                        title="Numbered list">
+                                    1. List
+                                </button>
+                                <button type="button"
+                                        data-editor-action="blockquote"
+                                        aria-label="Block quote"
+                                        title="Block quote">
+                                    “ Quote
+                                </button>
+                                <button type="button" data-editor-action="link"
+                                        aria-label="Insert link"
+                                        title="Insert link">
+                                    ↗ Link
+                                </button>
+                            </div>
+
+                            <span class="writer-toolbar-divider"></span>
+
+                            <div class="writer-tool-group writer-history-tools">
+                                <button type="button" data-editor-action="undo"
+                                        aria-label="Undo" title="Undo">
+                                    ↶
+                                </button>
+                                <button type="button" data-editor-action="redo"
+                                        aria-label="Redo" title="Redo">
+                                    ↷
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="writer-link-panel"
+                             data-editor-link-panel hidden>
+                            <label for="writer-link-url">Link address</label>
+                            <input type="url"
+                                   id="writer-link-url"
+                                   data-editor-link-url
+                                   placeholder="https://example.com"
+                                   autocomplete="url">
+                            <button type="button"
+                                    data-editor-link-apply>
+                                Insert link
+                            </button>
+                            <button type="button"
+                                    data-editor-link-cancel>
+                                Cancel
+                            </button>
+                        </div>
+
+                        <div class="writer-write-pane"
+                             data-editor-write-pane>
+                            <div class="writer-editor-surface"
+                                 data-editor-surface></div>
+                        </div>
+
+                        <div class="writer-preview-pane"
+                             data-editor-preview-pane hidden>
+                            <div class="writer-preview-content"
+                                 data-editor-preview></div>
+                        </div>
+
+                        {{ form.body }}
+
+                        {% if form.body.errors %}
+                            <div class="writer-field-error">
+                                {{ form.body.errors }}
+                            </div>
+                        {% endif %}
+
+                        <footer class="writer-editor-footer">
+                            <span>
+                                <strong data-editor-words>0</strong> words
+                            </span>
+                            <span>
+                                <strong data-editor-characters>0</strong> characters
+                            </span>
+                            <span data-editor-reading-time>1 min read</span>
+                            <span class="writer-editor-format">Markdown</span>
+                        </footer>
+                    </div>
+                </section>
+
+                <section class="writer-summary-section">
+                    <label class="writer-field-label"
+                           for="{{ form.summary.id_for_label }}">
+                        ARTICLE SUMMARY
+                    </label>
+                    <p class="writer-field-help">
+                        A concise introduction displayed in publication listings.
+                    </p>
+                    {{ form.summary }}
+                    {% if form.summary.errors %}
+                        <div class="writer-field-error">
+                            {{ form.summary.errors }}
+                        </div>
+                    {% endif %}
+                </section>
+            </main>
+
+            <aside class="writer-sidebar">
+                <section class="writer-sidebar-card">
+                    <h2>Publication details</h2>
+                    <p class="writer-sidebar-intro">
+                        Organize your contribution for editorial discovery.
+                    </p>
+
+                    <div class="writer-field">
+                        <label for="{{ form.division.id_for_label }}">
+                            Editorial division
+                        </label>
+                        {{ form.division }}
+                        {% if form.division.errors %}
+                            <div class="writer-field-error">
+                                {{ form.division.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="writer-field">
+                        <label for="{{ form.category.id_for_label }}">
+                            Category
+                        </label>
+                        {{ form.category }}
+                        {% if form.category.errors %}
+                            <div class="writer-field-error">
+                                {{ form.category.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="writer-field">
+                        <label for="{{ form.organization.id_for_label }}">
+                            Publish on behalf of
+                        </label>
+                        {{ form.organization }}
+                        <span class="writer-field-help">
+                            Choose an eligible organization or keep this
+                            as your personal contribution.
+                        </span>
+                        {% if form.organization.errors %}
+                            <div class="writer-field-error">
+                                {{ form.organization.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="writer-field">
+                        <label for="{{ form.tags.id_for_label }}">
+                            Topics and tags
+                        </label>
+                        {{ form.tags }}
+                        <span class="writer-field-help">
+                            Select multiple topics where relevant.
+                        </span>
+                        {% if form.tags.errors %}
+                            <div class="writer-field-error">
+                                {{ form.tags.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                </section>
+
+                <section class="writer-sidebar-card writer-draft-notice">
+                    <span class="writer-draft-indicator"></span>
+                    <div>
+                        <h3>Draft workspace</h3>
+                        <p>
+                            Saving creates a draft and records its initial
+                            revision. It does not publish your article.
+                        </p>
+                    </div>
+                </section>
+            </aside>
+        </div>
+
+        <footer class="writer-bottom-actions">
+            <a class="writer-cancel"
+               href="{% url 'publishing_workspace:dashboard' %}">
+                Cancel
+            </a>
+            <button
+                type="submit"
+                name="action"
+                value="save_draft"
+                class="workspace-button writer-save"
+            >
+                Save draft
+            </button>
+            
+            {% if editor_mode == "edit" %}
+                <button
+                    type="submit"
+                    name="action"
+                    value="submit_for_review"
+                    class="workspace-button"
+                >
+                    Submit for review
+                </button>
+            {% endif %}
+        </footer>
+    </form>
+</section>
+{% endblock %}

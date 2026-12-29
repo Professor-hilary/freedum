@@ -3,10 +3,6 @@ html {
     scroll-behavior: smooth;scrollbar-width: none !important;
 }
 
-body {
-    background-color: white !important;
-}
-
 /* Hide scrollbar Chrome, Safari, Edge */
 ::-webkit-scrollbar {
     display: none !important;

@@ -1,0 +1,185 @@
+
+{% extends "public/base.html" %}
+{% load static %}
+
+{% block title %}{{ article.title }} — Editorial desk{% endblock %}
+
+{% block meta_description %}
+Editorial review workspace for this Freedum article.
+{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/publishing-workspace.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="publishing-workspace">
+    <header class="workspace-heading">
+        <div>
+            <p class="workspace-eyebrow">EDITORIAL REVIEW</p>
+            <h1>{{ article.title }}</h1>
+            <p class="workspace-intro">
+                {{ article.division.name }} · {{ article.category.name }}
+            </p>
+        </div>
+
+        <a class="workspace-button"
+           href="{% url 'publishing_workspace:editorial' %}">
+            Back to editorial desk
+        </a>
+    </header>
+
+    <section class="workspace-article">
+        <div class="workspace-article-main">
+            <p>
+                <strong>Author:</strong> {{ article.author.display_name }}
+            </p>
+            <p>
+                <strong>Status:</strong>
+                <span class="status status-{{ article.status }}">
+                    {{ article.get_status_display }}
+                </span>
+            </p>
+            <p><strong>Review round:</strong> {{ article.current_review_round }}</p>
+
+            {% if article.organization %}
+                <p><strong>Organization:</strong> {{ article.organization.name }}</p>
+            {% endif %}
+
+            {% if article.summary %}
+                <h2>Summary</h2>
+                <p>{{ article.summary }}</p>
+            {% endif %}
+
+            <h2>Article content</h2>
+            <div class="editorial-article-content">
+                {{ article.body|linebreaks }}
+            </div>
+        </div>
+    </section>
+
+    <section class="workspace-articles">
+        <h2>Current review assignment</h2>
+
+        {% if current_assignment %}
+            <p>
+                Assigned reviewer:
+                <strong>{{ current_assignment.reviewer.display_name }}</strong>
+            </p>
+            <p>
+                Assigned {{ current_assignment.assigned_at|date:"M j, Y H:i" }}
+            </p>
+        {% else %}
+            <p>No reviewer has been assigned to the current round.</p>
+        {% endif %}
+    </section>
+
+    {% if can_assign_reviewer %}
+        <section class="workspace-articles">
+            <h2>Assign a reviewer</h2>
+
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="assign_reviewer">
+
+                {{ assignment_form.non_field_errors }}
+
+                <p>
+                    {{ assignment_form.reviewer.label_tag }}
+                    {{ assignment_form.reviewer }}
+                    {{ assignment_form.reviewer.errors }}
+                </p>
+
+                <button class="workspace-button" type="submit">
+                    Assign reviewer
+                </button>
+            </form>
+        </section>
+    {% elif is_division_editor and article.status == "in_review" and current_assignment %}
+        <p>A reviewer has already been assigned for this round.</p>
+    {% endif %}
+
+    {% if can_review %}
+        <section class="workspace-articles">
+            <h2>Submit your review</h2>
+
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="submit_review">
+
+                {{ review_form.non_field_errors }}
+
+                <p>
+                    {{ review_form.decision.label_tag }}
+                    {{ review_form.decision }}
+                    {{ review_form.decision.errors }}
+                </p>
+
+                <p>
+                    {{ review_form.feedback.label_tag }}
+                    {{ review_form.feedback }}
+                    {{ review_form.feedback.errors }}
+                </p>
+
+                <button class="workspace-button" type="submit">
+                    Submit review decision
+                </button>
+            </form>
+        </section>
+    {% endif %}
+
+    {% if can_publish %}
+        <section class="workspace-articles">
+            <h2>Publication</h2>
+            <p>
+                This article has been approved and is eligible for publication.
+            </p>
+
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="publish">
+
+                <button class="workspace-button" type="submit">
+                    Publish article
+                </button>
+            </form>
+        </section>
+    {% elif article.status == "approved" and is_division_editor %}
+        <section class="workspace-articles">
+            <h2>Publication</h2>
+            <p>
+                You cannot publish this article because the author or
+                review-conflict restrictions apply.
+            </p>
+        </section>
+    {% endif %}
+
+    <section class="workspace-articles">
+        <h2>Review history</h2>
+
+        {% if reviews %}
+            <div class="workspace-article-list">
+                {% for review in reviews %}
+                    <article class="workspace-article">
+                        <div class="workspace-article-main">
+                            <h3>{{ review.reviewer.display_name }}</h3>
+                            <p>
+                                <strong>Round {{ review.review_round }}:</strong>
+                                {{ review.get_decision_display }}
+                            </p>
+                            {% if review.feedback %}
+                                <p>{{ review.feedback|linebreaks }}</p>
+                            {% endif %}
+                            <p>
+                                <small>{{ review.created_at|date:"M j, Y H:i" }}</small>
+                            </p>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p>No review decisions have been recorded yet.</p>
+        {% endif %}
+    </section>
+</section>
+{% endblock %}

@@ -1,0 +1,103 @@
+{% extends "governance/base.html" %}
+
+{% block title %}Institutional Governance | Freedum{% endblock %}
+
+{% block governance_content %}
+<section class="page-section">
+    <header class="page-header">
+        <p class="eyebrow">Freedum Institution</p>
+        <h1>Governance</h1>
+        <p>Institutional authority, policy oversight and accountability.</p>
+    </header>
+
+    {% if messages %}
+        {% for message in messages %}
+            <p class="notice">{{ message }}</p>
+        {% endfor %}
+    {% endif %}
+
+    <div class="governance-overview">
+        <article>
+            <h2>{{ active_assignment_count }}</h2>
+            <p>Active appointments</p>
+        </article>
+        <article>
+            <h2>{{ policy_count }}</h2>
+            <p>Governance policies</p>
+        </article>
+        <article>
+            <h2>{{ conflict_count }}</h2>
+            <p>Conflict declarations</p>
+        </article>
+        <article>
+            <h2>{{ audit_event_count }}</h2>
+            <p>Audit events</p>
+        </article>
+    </div>
+
+    <nav class="governance-navigation" aria-label="Governance sections">
+        {% if can_manage_appointments %}
+            <a href="{% url 'governance:appointments' %}">
+                Appointment register
+            </a>
+        {% endif %}
+
+        {% if can_view_audit %}
+            <a href="{% url 'governance:audit_register' %}">
+                Audit register
+            </a>
+        {% endif %}
+    </nav>
+
+    <section>
+        <h2>Current institutional appointments</h2>
+
+        {% if active_assignments %}
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Appointee</th>
+                            <th>Institutional role</th>
+                            <th>Appointed by</th>
+                            <th>Date appointed</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for assignment in active_assignments %}
+                            <tr>
+                                <td>{{ assignment.user }}</td>
+                                <td>{{ assignment.get_role_display }}</td>
+                                <td>{{ assignment.assigned_by }}</td>
+                                <td>{{ assignment.assigned_at|date:"d M Y" }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p>No active institutional appointments have been recorded.</p>
+        {% endif %}
+    </section>
+
+    <section>
+        <h2>Recent governance activity</h2>
+
+        {% if recent_events %}
+            <ul class="governance-event-list">
+                {% for event in recent_events %}
+                    <li>
+                        <strong>{{ event.get_event_type_display }}</strong>
+                        <p>{{ event.description }}</p>
+                        <small>
+                            {{ event.actor }} · {{ event.created_at|date:"d M Y, H:i" }}
+                        </small>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p>No governance events have been recorded.</p>
+        {% endif %}
+    </section>
+</section>
+{% endblock %}

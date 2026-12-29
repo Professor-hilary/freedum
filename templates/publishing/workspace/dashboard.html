@@ -1,0 +1,149 @@
+
+{% extends "public/base.html" %}
+{% load static %}
+
+{% block title %}Publishing desk — Freedum{% endblock %}
+
+{% block meta_description %}
+Your private Freedum publishing workspace.
+{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/publishing-workspace.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="publishing-workspace">
+    <header class="workspace-heading">
+        <div>
+            <p class="workspace-eyebrow">CONTRIBUTOR WORKSPACE</p>
+            <h1>Publishing desk</h1>
+            <p class="workspace-intro">
+                Manage your contributions and follow their editorial progress.
+            </p>
+        </div>
+
+        <a class="workspace-button"
+           href="{% url 'publishing_workspace:create' %}">
+            New article
+        </a>
+    </header>
+
+    <section class="workspace-overview" aria-label="Article overview">
+        {% for metric in dashboard_metrics %}
+            <div class="overview-card {% if metric.key == 'total' %}overview-total{% endif %}">
+                <span class="overview-label">{{ metric.label }}</span>
+                <strong>{{ metric.count }}</strong>
+            </div>
+        {% endfor %}
+    </section>
+    
+    <section class="workspace-status-breakdown" aria-labelledby="status-breakdown-heading">
+        <div class="status-breakdown-heading">
+            <h2 id="status-breakdown-heading">Workflow breakdown</h2>
+            <span>All editorial stages</span>
+        </div>
+    
+        <ul class="status-breakdown-list">
+            {% for item in status_summary %}
+                <li>
+                    <span>{{ item.label }}</span>
+                    <strong>{{ item.count }}</strong>
+                </li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <section class="workspace-articles">
+        <div class="workspace-section-heading">
+            <div>
+                <p class="workspace-eyebrow">YOUR CONTRIBUTIONS</p>
+                <h2>Article activity</h2>
+            </div>
+            <span class="workspace-result-count">
+                {{ total_articles }} total
+            </span>
+        </div>
+
+        {% if articles %}
+            <div class="workspace-article-list">
+                {% for article in articles %}
+                    <article class="workspace-article">
+                        <div class="workspace-article-main">
+                            <div class="workspace-article-meta">
+                                <span>{{ article.division.name }}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>{{ article.category.name }}</span>
+                            </div>
+
+                            <h3>
+                                {% if article.status == "published" %}
+                                    <a href="{% url 'publishing:article-detail' article.slug %}">
+                                        {{ article.title }}
+                                    </a>
+                                {% elif article.status == "draft" or article.status == "revision_requested" %}
+                                    <a href="{% url 'publishing_workspace:edit' article.pk %}">
+                                        {{ article.title }}
+                                    </a>
+                                {% else %}
+                                    {{ article.title }}
+                                {% endif %}
+                            </h3>
+
+                            {% if article.summary %}
+                                <p>{{ article.summary|truncatewords:28 }}</p>
+                            {% endif %}
+
+                            <div class="workspace-article-byline">
+                                {% if article.organization %}
+                                    {{ article.organization.name }}
+                                    <span aria-hidden="true">·</span>
+                                {% endif %}
+                                Updated {{ article.updated_at|date:"M j, Y" }}
+                            </div>
+                        </div>
+
+                        <div class="workspace-article-status">
+                            <span class="status status-{{ article.status }}">
+                                {{ article.get_status_display }}
+                            </span>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+
+            {% if page_obj.has_other_pages %}
+                <nav class="workspace-pagination" aria-label="Article pages">
+                    {% if page_obj.has_previous %}
+                        <a href="?page={{ page_obj.previous_page_number }}">
+                            Previous
+                        </a>
+                    {% endif %}
+
+                    <span>
+                        Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                    </span>
+
+                    {% if page_obj.has_next %}
+                        <a href="?page={{ page_obj.next_page_number }}">
+                            Next
+                        </a>
+                    {% endif %}
+                </nav>
+            {% endif %}
+        {% else %}
+            <div class="workspace-empty">
+                <h3>Your publishing desk is ready.</h3>
+                <p>
+                    Articles you create or are authorized to manage will
+                    appear here. Your drafts, reviews and published work
+                    will remain accessible from this workspace.
+                </p>
+                <a href="{% url 'publishing:article-list' %}">
+                    Explore published work
+                </a>
+            </div>
+        {% endif %}
+    </section>
+</section>
+{% endblock %}

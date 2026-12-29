@@ -1,0 +1,89 @@
+
+{% extends "public/base.html" %}
+
+{% block title %}{{ article.title }} | Freedum{% endblock %}
+
+{% block meta_description %}
+    {{ article.summary|default:article.title|truncatewords:30 }}
+{% endblock %}
+
+{% block content %}
+<div class="public-main article-page">
+
+    <nav class="article-breadcrumb" aria-label="Breadcrumb">
+        <a href="{% url 'publishing:article-list' %}">Publications</a>
+        <span aria-hidden="true">/</span>
+        <a href="{% url 'publishing:division' division_slug=article.division.slug %}">
+            {{ article.division.name }}
+        </a>
+        <span aria-hidden="true">/</span>
+        <span>{{ article.category.name }}</span>
+    </nav>
+
+    <article class="article-document">
+
+        <header class="article-header">
+
+            <div class="article-eyebrow">
+                {{ article.division.name }}
+                <span aria-hidden="true">/</span>
+                {{ article.category.name }}
+            </div>
+
+            <h1>{{ article.title }}</h1>
+
+            {% if article.summary %}
+                <p class="article-lead">{{ article.summary }}</p>
+            {% endif %}
+
+            <div class="article-byline">
+
+                <div class="article-author">
+                    <span class="article-author-label">Written by</span>
+                    <strong>{{ article.author.display_name }}</strong>
+                </div>
+
+                {% if article.organization %}
+                    <div class="article-organization">
+                        <span class="article-author-label">On behalf of</span>
+                        <strong>{{ article.organization.name }}</strong>
+                    </div>
+                {% endif %}
+
+                <div class="article-publication-date">
+                    <span class="article-author-label">Published</span>
+                    <time datetime="{{ article.published_at|date:'c' }}">
+                        {{ article.published_at|date:"F j, Y" }}
+                    </time>
+                </div>
+
+            </div>
+
+        </header>
+
+        <div class="article-divider"></div>
+
+        <div class="article-body" data-markdown-content>
+            {{ article.body }}
+        </div>
+
+        {% if article.tags.exists %}
+            <footer class="article-tags">
+                <span>Filed under</span>
+
+                {% for tag in article.tags.all %}
+                    <span class="article-tag">{{ tag.name }}</span>
+                {% endfor %}
+            </footer>
+        {% endif %}
+
+    </article>
+
+    <div class="article-return">
+        <a href="{% url 'publishing:division' division_slug=article.division.slug %}">
+            ← More from {{ article.division.name }}
+        </a>
+    </div>
+
+</div>
+{% endblock %}

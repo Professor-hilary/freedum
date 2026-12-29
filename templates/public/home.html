@@ -1,0 +1,239 @@
+
+{% extends "public/base.html" %}
+
+{% block title %}Freedum — Ideas. Research. Invention. Progress.{% endblock %}
+
+{% block meta_description %}
+	An independent knowledge and innovation platform for ideas, research, engineering, creativity and practical progress.
+{% endblock %}
+
+{% block content %}
+<style>
+    .hero {
+        padding: 110px 0 100px;
+        max-width: 850px;
+    }
+
+    .hero-label {
+        color: var(--fd-accent, #b77942);
+        font-size: .78rem;
+        font-weight: 800;
+        letter-spacing: .16em;
+        text-transform: uppercase;
+    }
+
+    .hero h1 {
+        margin: 22px 0;
+        max-width: 800px;
+        color: var(--fd-brand, #173b57);
+        font-family: var(--fd-font-editorial, Georgia, serif);
+        font-size: clamp(3rem, 7vw, 5.8rem);
+        font-weight: 500;
+        line-height: 1.04;
+        letter-spacing: -.055em;
+    }
+
+    .hero-description {
+        max-width: 650px;
+        color: var(--fd-text-muted, #66717a);
+        font-size: 1.18rem;
+        line-height: 1.85;
+    }
+
+    .hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        margin-top: 32px;
+    }
+
+    .hero-primary,
+    .hero-secondary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 48px;
+        padding: 0 23px;
+        border-radius: 6px;
+        text-decoration: none;
+        font-weight: 700;
+    }
+
+    .hero-primary {
+        background: var(--fd-brand, #173b57);
+        color: white;
+    }
+
+    .hero-secondary {
+        border: 1px solid var(--fd-border, #deddd7);
+        color: var(--fd-text, #202a32);
+    }
+
+    .section-heading {
+        margin-bottom: 30px;
+    }
+
+    .section-heading h2 {
+        color: var(--fd-brand, #173b57);
+        font-family: var(--fd-font-editorial, Georgia, serif);
+        font-size: 2.2rem;
+        font-weight: 500;
+    }
+
+    .section-heading p {
+        color: var(--fd-text-muted, #66717a);
+        line-height: 1.7;
+    }
+
+    .focus-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 18px;
+    }
+
+    .focus-card {
+        min-height: 190px;
+        padding: 26px;
+        border: 1px solid var(--fd-border, #deddd7);
+        border-radius: 10px;
+        background: var(--fd-surface, white);
+    }
+
+    .focus-card h3 {
+        margin: 0 0 12px;
+        color: var(--fd-brand, #173b57);
+        font-family: var(--fd-font-editorial, Georgia, serif);
+        font-size: 1.45rem;
+    }
+
+    .focus-card p {
+        color: var(--fd-text-muted, #66717a);
+        line-height: 1.7;
+    }
+
+    .focus-link {
+        display: inline-block;
+        margin-top: 12px;
+        color: var(--fd-brand, #173b57);
+        font-size: .9rem;
+        font-weight: 700;
+        text-decoration: none;
+    }
+    
+    .focus-link:hover {
+        color: var(--fd-accent, #b77942);
+        text-decoration: underline;
+    }
+
+    .institutional-note {
+        margin-top: 75px;
+        padding: 42px;
+        border-left: 4px solid var(--fd-accent, #b77942);
+        background: var(--fd-surface-muted, #f0efeb);
+    }
+
+    .institutional-note h2 {
+        margin-top: 0;
+        color: var(--fd-brand, #173b57);
+        font-family: var(--fd-font-editorial, Georgia, serif);
+        font-size: 2rem;
+        font-weight: 500;
+    }
+
+    .institutional-note p {
+        max-width: 760px;
+        color: var(--fd-text-muted, #66717a);
+        line-height: 1.8;
+    }
+
+    
+
+    @media (max-width: 760px) {
+        .hero {
+            padding: 75px 0;
+        }
+
+        .focus-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .institutional-note {
+            padding: 25px;
+        }
+    }
+</style>
+
+<div class="public-main">
+    <section class="hero">
+        <div class="hero-label">An independent knowledge and innovation platform</div>
+
+        <h1>Ideas. Research. Invention. Progress.</h1>
+
+        <p class="hero-description">
+            Freedum is a home for ideas worth developing, research worth
+            sharing and inventions worth bringing into the world.
+            We connect knowledge, creativity and practical innovation.
+        </p>
+
+        <div class="hero-actions">
+            <a href="{% url 'publishing:article-list' %}" class="hero-primary">
+                Explore publications
+            </a>
+
+            {% if request.user.is_authenticated %}
+                <a href="{% url 'workspace' %}" class="hero-secondary">
+                    Enter workspace
+                </a>
+            {% else %}
+                <a href="{% url 'register' %}" class="hero-secondary">
+                    Become a contributor
+                </a>
+            {% endif %}
+        </div>
+    </section>
+
+    <section id="editorial-areas">
+        <div class="section-heading">
+            <h2>A platform for ideas in motion.</h2>
+            <p>
+                From the first question to published research and working
+                inventions, Freedum provides room for knowledge to develop.
+            </p>
+        </div>
+
+        <div class="focus-grid">
+            
+            {% for division in divisions %}
+                <article class="focus-card">
+                    <h3>{{ division.name }}</h3>
+            
+                    <p>
+                        {{ division.description|default:"Explore ideas, research and work published in this editorial area." }}
+                    </p>
+            
+                    <a href="{% url 'publishing:division' division_slug=division.slug %}"
+                       class="focus-link">
+                        Explore this area →
+                    </a>
+                </article>
+            {% empty %}
+                <p>
+                    Our editorial divisions are being prepared.
+                    Please check back soon.
+                </p>
+            {% endfor %}
+            
+        </div>
+    </section>
+
+    <section class="institutional-note">
+        <h2>Knowledge should lead somewhere.</h2>
+        <p>
+            Freedum brings publishing, research, engineering and
+            collaboration into one environment. Our aim is not simply
+            to collect ideas, but to help them mature into knowledge,
+            discoveries and practical progress.
+        </p>
+    </section>
+</div>
+{% endblock %}

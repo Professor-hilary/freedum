@@ -112,7 +112,7 @@
       <div class="container-fluid d-flex my-0" style="justify-content: space-between; align-items: center">
         <a class="my-2" href="/"><img src="{% static 'img/freedumsvg.svg' %}" style="height: 40px" alt="logo" srcset="" /></a>
 
-        <form action="{% url 'home' %}" method="get" class="d-flex m-0 search-bar" role="search" style="width: 40%">
+        <form action="{% url 'workspace' %}" method="get" class="d-flex m-0 search-bar" role="search" style="width: 40%">
           <div class="input-group" style="
                         border: solid 1px var(--search-border);
                         border-radius: 5px;
@@ -175,11 +175,15 @@
                   </li>
                 {% endif %}
                 <li>
-                  {% if request.user.is_authenticated %}
-                    <a href="{% url 'logout' %}" class="text-danger">Sign out</a>
-                  {% else %}
-                    <a href="{% url 'login' %}">(Login)</a>
-                  {% endif %}
+                  <form method="post" action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button type="submit"
+                            class="text-danger"
+                            style="width: 100%; border: 0; background: transparent;
+                                   padding: 12px 20px; font: inherit; cursor: pointer;">
+                      Sign out
+                    </button>
+                  </form>
                 </li>
               </ul>
             </div>
@@ -191,7 +195,7 @@
     <hr class="m-0 bg-warning" style="" />
 
     <div class="container py-2 mobile-nav" style="background-color: transparent; z-index: 1000">
-      <form action="{% url 'home' %}" method="get" class="d-flex m-0 search-bar mobile-search" role="search" style="width: 100%">
+      <form action="{% url 'workspace' %}" method="get" class="d-flex m-0 search-bar mobile-search" role="search" style="width: 100%">
         <div class="input-group" style="
                     border: solid 1px var(--search-border);
                     border-radius: 5px;

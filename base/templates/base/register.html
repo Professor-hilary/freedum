@@ -1,0 +1,96 @@
+{% extends "public/base.html" %}
+
+{% block title %}Join Freedum{% endblock %}
+{% block meta_description %}Create your Freedum contributor account.{% endblock %}
+
+{% block content %}
+<section class="auth-page auth-page-register">
+    <div class="auth-panel">
+        <p class="auth-eyebrow">BECOME A CONTRIBUTOR</p>
+        <h1>Create your account</h1>
+        <p class="auth-intro">
+            Join a community built around ideas, research, and invention.
+        </p>
+
+        <form method="post" class="auth-form">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="auth-error-summary" role="alert">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <div class="auth-field">
+                <label for="{{ form.username.id_for_label }}">Username</label>
+                {{ form.username }}
+                {% for error in form.username.errors %}
+                    <p class="auth-field-error">{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            <div class="auth-field">
+                <label for="{{ form.email.id_for_label }}">Email address</label>
+                {{ form.email }}
+                {% for error in form.email.errors %}
+                    <p class="auth-field-error">{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            <div class="auth-field">
+                <label for="{{ form.display_name.id_for_label }}">
+                    Display name <span class="auth-optional">Optional</span>
+                </label>
+                {{ form.display_name }}
+                {% for error in form.display_name.errors %}
+                    <p class="auth-field-error">{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            <div class="auth-field">
+                <label for="{{ form.password1.id_for_label }}">Password</label>
+                {{ form.password1 }}
+                {% if form.password1.help_text %}
+                    <div class="auth-help">{{ form.password1.help_text|safe }}</div>
+                {% endif %}
+                {% for error in form.password1.errors %}
+                    <p class="auth-field-error">{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            <div class="auth-field">
+                <label for="{{ form.password2.id_for_label }}">
+                    Confirm password
+                </label>
+                {{ form.password2 }}
+                {% for error in form.password2.errors %}
+                    <p class="auth-field-error">{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            <button type="submit" class="auth-submit">
+                Create account
+            </button>
+        </form>
+
+        <p class="auth-switch">
+            Already registered?
+            <a href="{% url 'login' %}">Sign in</a>
+        </p>
+    </div>
+
+    <aside class="auth-aside">
+        <p class="auth-aside-mark">freedum<span>.</span></p>
+        <h2>Build. Discover. Share.</h2>
+        <p>
+            Give your work a home. Develop your ideas, publish your research,
+            and showcase your inventions.
+        </p>
+        <span class="auth-aside-motto">
+            Ideas. Research. Invention. Progress.
+        </span>
+    </aside>
+</section>
+{% endblock %}

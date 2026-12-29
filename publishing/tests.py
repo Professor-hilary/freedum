@@ -1,11 +1,14 @@
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from django.urls import reverse
 from django.test import TestCase
 from django.db import IntegrityError, transaction
+
 from organizations.services import create_organization
 from organizations.models import Membership, Organization
 from profiles.models import Profile
+from governance.models import GovernanceAssignment
 from taxonomy.models import Category, EditorialDivision, Tag
 
 from .models import (
@@ -529,6 +532,12 @@ class EditorialAssignmentServiceTests(TestCase):
             password="test-password",
         )
 
+        GovernanceAssignment.objects.create(
+            user=cls.admin_user,
+            role=GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
+            assigned_by=cls.admin_user,
+        )
+
         cls.staff_user = User.objects.create_user(
             username="staff",
             email="staff@example.com",
@@ -593,7 +602,7 @@ class EditorialAssignmentServiceTests(TestCase):
             assigned_by=cls.admin_user,
         )
 
-    def test_superuser_can_appoint_division_editor(self):
+    def test_governance_administrator_can_appoint_division_editor(self):
         assignment = assign_editorial_assignment(
             actor=self.admin_user,
             profile=self.reviewer_profile,
@@ -608,7 +617,7 @@ class EditorialAssignmentServiceTests(TestCase):
         self.assertEqual(assignment.division, self.other_division)
         self.assertEqual(assignment.assigned_by, self.admin_user)
 
-    def test_superuser_can_appoint_reviewer(self):
+    def test_governance_administrator_can_appoint_reviewer(self):
         assignment = assign_editorial_assignment(
             actor=self.admin_user,
             profile=self.reviewer_profile,
@@ -714,7 +723,7 @@ class EditorialAssignmentServiceTests(TestCase):
             1,
         )
 
-    def test_superuser_can_revoke_editorial_assignment(self):
+    def test_governance_administrator_can_revoke_editorial_assignment(self):
         assignment = assign_editorial_assignment(
             actor=self.admin_user,
             profile=self.reviewer_profile,
@@ -850,6 +859,21 @@ class EditorialAssignmentServiceTests(TestCase):
             revoke_editorial_assignment(
                 actor=self.admin_user,
                 assignment=assignment,
+            )
+
+    def test_superuser_without_governance_appointment_cannot_appoint_editor(self):
+        unappointed_admin = User.objects.create_superuser(
+            username="unappointed_admin",
+            email="unappointed-admin@example.com",
+            password="test-password",
+        )
+
+        with self.assertRaises(ValidationError):
+            assign_editorial_assignment(
+                actor=unappointed_admin,
+                profile=self.reviewer_profile,
+                division=self.division,
+                role=EditorialAssignment.Role.DIVISION_EDITOR,
             )
 
 
@@ -1546,6 +1570,11 @@ class ArticlePublicationServiceTests(TestCase):
             display_name="Publication Author",
         )
 
+        cls.admin_profile = Profile.objects.create(
+            user=cls.admin_user,
+            display_name="Publication Administrator",
+        )
+
         cls.division = EditorialDivision.objects.create(
             name="Publication Engineering",
             slug="publication-engineering",
@@ -1582,10 +1611,15 @@ class ArticlePublicationServiceTests(TestCase):
         category=None,
         organization=None,
         slug="publication-test-article",
+        actor=None,
+        author=None,
     ):
+        actor = actor or self.author_user
+        author = author or self.author_profile
+
         article, _revision = create_article(
-            actor=self.author_user,
-            author=self.author_profile,
+            actor=actor,
+            author=author,
             division=division or self.division,
             category=category or self.category,
             organization=organization,
@@ -1777,3 +1811,663 @@ class ArticlePublicationServiceTests(TestCase):
 
         article.refresh_from_db()
         self.assertEqual(article.status, Article.Status.APPROVED)
+
+    def test_article_author_cannot_publish_own_article(self):
+        article = self.create_approved_article()
+
+        with self.assertRaises(ValidationError):
+            publish_article(
+                article=article,
+                actor=self.author_user,
+            )
+
+        article.refresh_from_db()
+        self.assertEqual(article.status, Article.Status.APPROVED)
+        self.assertIsNone(article.published_at)
+        self.assertIsNone(article.published_by)
+
+    def test_division_editor_cannot_publish_own_article(self):
+        EditorialAssignment.objects.create(
+            profile=self.author_profile,
+            division=self.division,
+            role=EditorialAssignment.Role.DIVISION_EDITOR,
+            assigned_by=self.admin_user,
+        )
+
+        article = self.create_approved_article()
+
+        with self.assertRaises(ValidationError):
+            publish_article(
+                article=article,
+                actor=self.author_user,
+            )
+
+        article.refresh_from_db()
+        self.assertEqual(article.status, Article.Status.APPROVED)
+        self.assertIsNone(article.published_at)
+
+    def test_superuser_cannot_publish_own_article(self):
+        article = self.create_approved_article(
+            actor=self.admin_user,
+            author=self.admin_profile,
+            slug="administrator-authored-article",
+        )
+
+        with self.assertRaises(ValidationError):
+            publish_article(
+                article=article,
+                actor=self.admin_user,
+            )
+
+        article.refresh_from_db()
+        self.assertEqual(article.status, Article.Status.APPROVED)
+        self.assertIsNone(article.published_at)
+
+
+class EditorialWorkspaceViewTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = User.objects.create_superuser(
+            username="workspace_admin",
+            email="workspace-admin@example.com",
+            password="test-password",
+        )
+        GovernanceAssignment.objects.create(
+            user=cls.admin,
+            role=GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
+            assigned_by=cls.admin,
+        )
+        cls.editor_user = User.objects.create_user(
+            username="workspace_editor",
+            email="workspace-editor@example.com",
+            password="test-password",
+        )
+        cls.reviewer_user = User.objects.create_user(
+            username="workspace_reviewer",
+            email="workspace-reviewer@example.com",
+            password="test-password",
+        )
+        cls.other_reviewer_user = User.objects.create_user(
+            username="workspace_other_reviewer",
+            email="workspace-other-reviewer@example.com",
+            password="test-password",
+        )
+        cls.author_user = User.objects.create_user(
+            username="workspace_author",
+            email="workspace-author@example.com",
+            password="test-password",
+        )
+        cls.outsider_user = User.objects.create_user(
+            username="workspace_outsider",
+            email="workspace-outsider@example.com",
+            password="test-password",
+        )
+        cls.staff_user = User.objects.create_user(
+            username="workspace_staff",
+            email="workspace-staff@example.com",
+            password="test-password",
+            is_staff=True,
+        )
+
+        cls.editor_profile = Profile.objects.create(
+            user=cls.editor_user,
+            display_name="Workspace Editor",
+        )
+        cls.reviewer_profile = Profile.objects.create(
+            user=cls.reviewer_user,
+            display_name="Workspace Reviewer",
+        )
+        cls.other_reviewer_profile = Profile.objects.create(
+            user=cls.other_reviewer_user,
+            display_name="Other Workspace Reviewer",
+        )
+        cls.author_profile = Profile.objects.create(
+            user=cls.author_user,
+            display_name="Workspace Author",
+        )
+
+        cls.division = EditorialDivision.objects.create(
+            name="Workspace Engineering",
+            slug="workspace-engineering",
+        )
+        cls.other_division = EditorialDivision.objects.create(
+            name="Workspace Research",
+            slug="workspace-research",
+        )
+
+        cls.category = Category.objects.create(
+            division=cls.division,
+            name="Workspace Software",
+            slug="workspace-software",
+        )
+        cls.other_category = Category.objects.create(
+            division=cls.other_division,
+            name="Workspace Research Category",
+            slug="workspace-research-category",
+        )
+
+        EditorialAssignment.objects.create(
+            profile=cls.editor_profile,
+            division=cls.division,
+            role=EditorialAssignment.Role.DIVISION_EDITOR,
+            assigned_by=cls.admin,
+        )
+        EditorialAssignment.objects.create(
+            profile=cls.reviewer_profile,
+            division=cls.division,
+            role=EditorialAssignment.Role.REVIEWER,
+            assigned_by=cls.admin,
+        )
+        EditorialAssignment.objects.create(
+            profile=cls.other_reviewer_profile,
+            division=cls.other_division,
+            role=EditorialAssignment.Role.REVIEWER,
+            assigned_by=cls.admin,
+        )
+
+    def create_article(
+        self,
+        *,
+        status=Article.Status.IN_REVIEW,
+        division=None,
+        category=None,
+        slug=None,
+    ):
+        division = division or self.division
+        category = category or (
+            self.category if division.pk == self.division.pk else self.other_category
+        )
+
+        return Article.objects.create(
+            author=self.author_profile,
+            division=division,
+            category=category,
+            title=f"Editorial Workspace Article {Article.objects.count() + 1}",
+            slug=slug or f"workspace-article-{Article.objects.count()}",
+            summary="A test article summary.",
+            body="A test article body.",
+            status=status,
+            current_review_round=1,
+        )
+
+    def assign_reviewer(self, article, reviewer=None):
+        return ArticleReviewAssignment.objects.create(
+            article=article,
+            review_round=article.current_review_round,
+            reviewer=reviewer or self.reviewer_profile,
+            assigned_by=self.admin,
+        )
+
+    def editorial_article_url(self, article):
+        return reverse(
+            "publishing_workspace:editorial-article",
+            kwargs={"article_id": article.pk},
+        )
+
+    def test_anonymous_user_is_redirected_from_editorial_desk(self):
+        response = self.client.get(reverse("publishing_workspace:editorial"))
+
+        self.assertEqual(response.status_code, 302)
+
+    def test_ordinary_staff_cannot_view_editorial_desk_articles(self):
+        article = self.create_article()
+        self.client.force_login(self.staff_user)
+
+        response = self.client.get(reverse("publishing_workspace:editorial"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, article.title)
+        self.assertEqual(response.context["total_articles"], 0)
+
+    def test_division_editor_sees_articles_in_own_division(self):
+        article = self.create_article()
+        outside_article = self.create_article(
+            division=self.other_division,
+        )
+        self.client.force_login(self.editor_user)
+
+        response = self.client.get(reverse("publishing_workspace:editorial"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, article.title)
+        self.assertNotContains(response, outside_article.title)
+
+    def test_reviewer_sees_only_articles_assigned_to_current_round(self):
+        assigned_article = self.create_article()
+        unassigned_article = self.create_article()
+        self.assign_reviewer(assigned_article)
+
+        self.client.force_login(self.reviewer_user)
+
+        response = self.client.get(reverse("publishing_workspace:editorial"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, assigned_article.title)
+        self.assertNotContains(response, unassigned_article.title)
+
+    def test_user_cannot_open_article_outside_editorial_scope(self):
+        article = self.create_article()
+        self.client.force_login(self.outsider_user)
+
+        response = self.client.get(self.editorial_article_url(article))
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_division_editor_can_open_article_in_own_division(self):
+        article = self.create_article()
+        self.client.force_login(self.editor_user)
+
+        response = self.client.get(self.editorial_article_url(article))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, article.title)
+        self.assertTrue(response.context["can_assign_reviewer"])
+
+    def test_editor_can_assign_appointed_reviewer(self):
+        article = self.create_article()
+        self.client.force_login(self.editor_user)
+
+        response = self.client.post(
+            self.editorial_article_url(article),
+            {
+                "action": "assign_reviewer",
+                "reviewer": self.reviewer_profile.pk,
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            self.editorial_article_url(article),
+        )
+        self.assertTrue(
+            ArticleReviewAssignment.objects.filter(
+                article=article,
+                review_round=article.current_review_round,
+                reviewer=self.reviewer_profile,
+                assigned_by=self.editor_user,
+            ).exists()
+        )
+
+    def test_editor_cannot_assign_reviewer_from_another_division(self):
+        article = self.create_article()
+        self.client.force_login(self.editor_user)
+
+        response = self.client.post(
+            self.editorial_article_url(article),
+            {
+                "action": "assign_reviewer",
+                "reviewer": self.other_reviewer_profile.pk,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            ArticleReviewAssignment.objects.filter(
+                article=article,
+            ).exists()
+        )
+
+    def test_reviewer_cannot_assign_another_reviewer(self):
+        article = self.create_article()
+        self.assign_reviewer(article)
+
+        self.client.force_login(self.reviewer_user)
+
+        response = self.client.post(
+            self.editorial_article_url(article),
+            {
+                "action": "assign_reviewer",
+                "reviewer": self.other_reviewer_profile.pk,
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            self.editorial_article_url(article),
+        )
+
+        self.assertEqual(
+            ArticleReviewAssignment.objects.filter(
+                article=article,
+            ).count(),
+            1,
+        )
+
+    def test_assigned_reviewer_can_submit_approval(self):
+        article = self.create_article()
+        self.assign_reviewer(article)
+        self.client.force_login(self.reviewer_user)
+
+        response = self.client.post(
+            self.editorial_article_url(article),
+            {
+                "action": "submit_review",
+                "decision": ArticleReview.Decision.APPROVED,
+                "feedback": "The article meets the editorial standard.",
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            self.editorial_article_url(article),
+        )
+
+        article.refresh_from_db()
+        self.assertEqual(article.status, Article.Status.APPROVED)
+
+        self.assertTrue(
+            ArticleReview.objects.filter(
+                article=article,
+                review_round=1,
+                reviewer=self.reviewer_profile,
+                decision=ArticleReview.Decision.APPROVED,
+            ).exists()
+        )
+
+    def test_unassigned_reviewer_cannot_submit_decision(self):
+        article = self.create_article()
+        self.client.force_login(self.reviewer_user)
+
+        response = self.client.post(
+            self.editorial_article_url(article),
+            {
+                "action": "submit_review",
+                "decision": ArticleReview.Decision.APPROVED,
+                "feedback": "",
+            },
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        article.refresh_from_db()
+        self.assertEqual(article.status, Article.Status.IN_REVIEW)
+        self.assertFalse(ArticleReview.objects.filter(article=article).exists())
+
+    def test_revision_request_requires_feedback(self):
+        article = self.create_article()
+        self.assign_reviewer(article)
+        self.client.force_login(self.reviewer_user)
+
+        response = self.client.post(
+            self.editorial_article_url(article),
+            {
+                "action": "submit_review",
+                "decision": ArticleReview.Decision.REVISION_REQUESTED,
+                "feedback": "",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        article.refresh_from_db()
+        self.assertEqual(article.status, Article.Status.IN_REVIEW)
+        self.assertFalse(ArticleReview.objects.filter(article=article).exists())
+
+    def test_division_editor_can_publish_approved_article(self):
+        article = self.create_article(
+            status=Article.Status.APPROVED,
+        )
+        self.client.force_login(self.editor_user)
+
+        response = self.client.post(
+            self.editorial_article_url(article),
+            {"action": "publish"},
+        )
+
+        self.assertRedirects(
+            response,
+            self.editorial_article_url(article),
+        )
+
+        article.refresh_from_db()
+        self.assertEqual(article.status, Article.Status.PUBLISHED)
+        self.assertEqual(article.published_by, self.editor_user)
+        self.assertIsNotNone(article.published_at)
+
+    def test_division_editor_cannot_publish_article_from_another_division(self):
+        article = self.create_article(
+            status=Article.Status.APPROVED,
+            division=self.other_division,
+        )
+        self.client.force_login(self.editor_user)
+
+        response = self.client.post(
+            self.editorial_article_url(article),
+            {"action": "publish"},
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        article.refresh_from_db()
+        self.assertEqual(article.status, Article.Status.APPROVED)
+        self.assertIsNone(article.published_at)
+
+    def test_author_cannot_publish_own_approved_article(self):
+        article = self.create_article(
+            status=Article.Status.APPROVED,
+        )
+        self.client.force_login(self.author_user)
+
+        response = self.client.post(
+            self.editorial_article_url(article),
+            {"action": "publish"},
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        article.refresh_from_db()
+        self.assertEqual(article.status, Article.Status.APPROVED)
+        self.assertIsNone(article.published_at)
+
+    def editorial_administration_url(self):
+        return reverse("publishing_workspace:editorial-administration")
+
+    def test_governance_administrator_can_view_editorial_administration(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.get(self.editorial_administration_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["is_governance_administrator"])
+        self.assertEqual(
+            response.context["assignments"].count(),
+            EditorialAssignment.objects.count(),
+        )
+
+    def test_division_editor_sees_only_own_division_assignments(self):
+        self.client.force_login(self.editor_user)
+
+        response = self.client.get(self.editorial_administration_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context["is_governance_administrator"])
+
+        assignments = response.context["assignments"]
+
+        self.assertTrue(assignments.exists())
+        self.assertTrue(
+            all(
+                assignment.division_id == self.division.pk for assignment in assignments
+            )
+        )
+        self.assertNotContains(response, self.other_division.name)
+
+    def test_governance_administrator_can_appoint_division_editor(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            self.editorial_administration_url(),
+            {
+                "action": "assign",
+                "division": self.other_division.pk,
+                "profile": self.author_profile.pk,
+                "role": EditorialAssignment.Role.DIVISION_EDITOR,
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            self.editorial_administration_url(),
+        )
+
+        self.assertTrue(
+            EditorialAssignment.objects.filter(
+                profile=self.author_profile,
+                division=self.other_division,
+                role=EditorialAssignment.Role.DIVISION_EDITOR,
+                assigned_by=self.admin,
+                revoked_at__isnull=True,
+            ).exists()
+        )
+
+    def test_governance_administrator_can_appoint_reviewer(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            self.editorial_administration_url(),
+            {
+                "action": "assign",
+                "division": self.other_division.pk,
+                "profile": self.author_profile.pk,
+                "role": EditorialAssignment.Role.REVIEWER,
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            self.editorial_administration_url(),
+        )
+
+        self.assertTrue(
+            EditorialAssignment.objects.filter(
+                profile=self.author_profile,
+                division=self.other_division,
+                role=EditorialAssignment.Role.REVIEWER,
+                assigned_by=self.admin,
+                revoked_at__isnull=True,
+            ).exists()
+        )
+
+    def test_division_editor_can_appoint_reviewer_in_own_division(self):
+        self.client.force_login(self.editor_user)
+
+        response = self.client.post(
+            self.editorial_administration_url(),
+            {
+                "action": "assign",
+                "division": self.division.pk,
+                "profile": self.author_profile.pk,
+                "role": EditorialAssignment.Role.REVIEWER,
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            self.editorial_administration_url(),
+        )
+
+        self.assertTrue(
+            EditorialAssignment.objects.filter(
+                profile=self.author_profile,
+                division=self.division,
+                role=EditorialAssignment.Role.REVIEWER,
+                assigned_by=self.editor_user,
+                revoked_at__isnull=True,
+            ).exists()
+        )
+
+    def test_division_editor_cannot_appoint_another_division_editor(self):
+        self.client.force_login(self.editor_user)
+
+        response = self.client.post(
+            self.editorial_administration_url(),
+            {
+                "action": "assign",
+                "division": self.division.pk,
+                "profile": self.author_profile.pk,
+                "role": EditorialAssignment.Role.DIVISION_EDITOR,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            EditorialAssignment.objects.filter(
+                profile=self.author_profile,
+                role=EditorialAssignment.Role.DIVISION_EDITOR,
+                revoked_at__isnull=True,
+            ).exists()
+        )
+
+    def test_division_editor_cannot_manage_another_division(self):
+        self.client.force_login(self.editor_user)
+
+        response = self.client.post(
+            self.editorial_administration_url(),
+            {
+                "action": "assign",
+                "division": self.other_division.pk,
+                "profile": self.author_profile.pk,
+                "role": EditorialAssignment.Role.REVIEWER,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            EditorialAssignment.objects.filter(
+                profile=self.author_profile,
+                division=self.other_division,
+                role=EditorialAssignment.Role.REVIEWER,
+                revoked_at__isnull=True,
+            ).exists()
+        )
+
+    def test_governance_administrator_can_revoke_appointment_and_preserve_history(self):
+        assignment = EditorialAssignment.objects.get(
+            profile=self.reviewer_profile,
+            division=self.division,
+            role=EditorialAssignment.Role.REVIEWER,
+            revoked_at__isnull=True,
+        )
+
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            self.editorial_administration_url(),
+            {
+                "action": "revoke",
+                "assignment_id": assignment.pk,
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            self.editorial_administration_url(),
+        )
+
+        assignment.refresh_from_db()
+
+        self.assertFalse(assignment.is_active)
+        self.assertIsNotNone(assignment.revoked_at)
+        self.assertEqual(assignment.revoked_by, self.admin)
+
+    def test_ordinary_contributor_cannot_access_administration(self):
+        self.client.force_login(self.author_user)
+
+        response = self.client.get(self.editorial_administration_url())
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.url,
+            reverse("publishing_workspace:dashboard"),
+        )
+
+    def test_reviewer_cannot_access_administration(self):
+        self.client.force_login(self.reviewer_user)
+
+        response = self.client.get(self.editorial_administration_url())
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.url,
+            reverse("publishing_workspace:dashboard"),
+        )

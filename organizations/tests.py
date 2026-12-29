@@ -8,12 +8,19 @@ from .services import (
     activate_membership,
     change_membership_role,
     create_organization,
+    decide_organization_verification,
     invite_member,
     remove_membership,
+    request_organization_verification,
     suspend_membership,
     transfer_ownership,
+    update_organization_profile,
 )
-from .models import Membership, Organization
+from .models import (
+    Membership,
+    Organization,
+    OrganizationVerificationEvent,
+)
 
 
 User = get_user_model()
@@ -789,3 +796,283 @@ class MembershipServiceTests(TestCase):
         self.assertIsNone(reinvited.joined_at)
         self.assertIsNone(reinvited.removed_at)
         self.assertIsNone(reinvited.removed_by)
+
+
+class OrganizationGovernanceServiceTests(TestCase):
+
+    def setUp(self):
+        self.owner = User.objects.create_user(
+            username="governance_owner",
+            email="governance_owner@example.com",
+            password="TestPassword123!",
+        )
+
+        self.member = User.objects.create_user(
+            username="governance_member",
+            email="governance_member@example.com",
+            password="TestPassword123!",
+        )
+
+        self.admin = User.objects.create_superuser(
+            username="platform_admin",
+            email="platform_admin@example.com",
+            password="TestPassword123!",
+        )
+
+        self.organization = create_organization(
+            created_by=self.owner,
+            name="Governance Research",
+            slug="governance-research",
+        )
+
+    def test_owner_can_update_organization_profile(self):
+        organization = update_organization_profile(
+            organization=self.organization,
+            actor=self.owner,
+            name="Governance Engineering",
+            description="Research and engineering.",
+            location="Kampala, Uganda",
+        )
+
+        self.assertEqual(
+            organization.name,
+            "Governance Engineering",
+        )
+        self.assertEqual(
+            organization.description,
+            "Research and engineering.",
+        )
+        self.assertEqual(
+            organization.location,
+            "Kampala, Uganda",
+        )
+
+    def test_ordinary_member_cannot_update_organization_profile(self):
+        invite_member(
+            organization=self.organization,
+            actor=self.owner,
+            user=self.member,
+        )
+
+        with self.assertRaises(PermissionError):
+            update_organization_profile(
+                organization=self.organization,
+                actor=self.member,
+                name="Unauthorized Change",
+            )
+
+        self.organization.refresh_from_db()
+        self.assertEqual(
+            self.organization.name,
+            "Governance Research",
+        )
+
+    def test_profile_update_rejects_governance_fields(self):
+        with self.assertRaises(ValueError):
+            update_organization_profile(
+                organization=self.organization,
+                actor=self.owner,
+                verification_status=(Organization.VerificationStatus.VERIFIED),
+            )
+
+        self.organization.refresh_from_db()
+        self.assertEqual(
+            self.organization.verification_status,
+            Organization.VerificationStatus.UNVERIFIED,
+        )
+
+    def test_owner_can_request_verification(self):
+        event = request_organization_verification(
+            organization=self.organization,
+            actor=self.owner,
+            notes="Submitting organizational documents.",
+        )
+
+        self.organization.refresh_from_db()
+
+        self.assertEqual(
+            self.organization.verification_status,
+            Organization.VerificationStatus.PENDING,
+        )
+        self.assertEqual(event.actor, self.owner)
+        self.assertEqual(
+            event.previous_status,
+            Organization.VerificationStatus.UNVERIFIED,
+        )
+        self.assertEqual(
+            event.new_status,
+            Organization.VerificationStatus.PENDING,
+        )
+
+    def test_unauthorized_member_cannot_request_verification(self):
+        with self.assertRaises(PermissionError):
+            request_organization_verification(
+                organization=self.organization,
+                actor=self.member,
+            )
+
+        self.organization.refresh_from_db()
+        self.assertEqual(
+            self.organization.verification_status,
+            Organization.VerificationStatus.UNVERIFIED,
+        )
+
+    def test_verified_organization_cannot_request_verification_again(self):
+        request_organization_verification(
+            organization=self.organization,
+            actor=self.owner,
+        )
+
+        decide_organization_verification(
+            organization=self.organization,
+            actor=self.admin,
+            decision=Organization.VerificationStatus.VERIFIED,
+        )
+
+        with self.assertRaises(ValueError):
+            request_organization_verification(
+                organization=self.organization,
+                actor=self.owner,
+            )
+
+    def test_platform_admin_can_verify_organization(self):
+        request_organization_verification(
+            organization=self.organization,
+            actor=self.owner,
+        )
+
+        event = decide_organization_verification(
+            organization=self.organization,
+            actor=self.admin,
+            decision=Organization.VerificationStatus.VERIFIED,
+            notes="Documents reviewed and approved.",
+        )
+
+        self.organization.refresh_from_db()
+
+        self.assertEqual(
+            self.organization.verification_status,
+            Organization.VerificationStatus.VERIFIED,
+        )
+        self.assertEqual(event.actor, self.admin)
+        self.assertEqual(
+            event.previous_status,
+            Organization.VerificationStatus.PENDING,
+        )
+        self.assertEqual(
+            event.new_status,
+            Organization.VerificationStatus.VERIFIED,
+        )
+
+    def test_platform_admin_can_reject_verification(self):
+        request_organization_verification(
+            organization=self.organization,
+            actor=self.owner,
+        )
+
+        event = decide_organization_verification(
+            organization=self.organization,
+            actor=self.admin,
+            decision=Organization.VerificationStatus.REJECTED,
+            notes="Insufficient supporting documentation.",
+        )
+
+        self.organization.refresh_from_db()
+
+        self.assertEqual(
+            self.organization.verification_status,
+            Organization.VerificationStatus.REJECTED,
+        )
+        self.assertEqual(
+            event.new_status,
+            Organization.VerificationStatus.REJECTED,
+        )
+
+    def test_staff_without_superuser_authority_cannot_verify(self):
+        staff_user = User.objects.create_user(
+            username="ordinary_staff",
+            email="ordinary_staff@example.com",
+            password="TestPassword123!",
+            is_staff=True,
+        )
+
+        request_organization_verification(
+            organization=self.organization,
+            actor=self.owner,
+        )
+
+        with self.assertRaises(PermissionError):
+            decide_organization_verification(
+                organization=self.organization,
+                actor=staff_user,
+                decision=Organization.VerificationStatus.VERIFIED,
+            )
+
+        self.organization.refresh_from_db()
+        self.assertEqual(
+            self.organization.verification_status,
+            Organization.VerificationStatus.PENDING,
+        )
+
+    def test_only_pending_requests_can_receive_decisions(self):
+        with self.assertRaises(ValueError):
+            decide_organization_verification(
+                organization=self.organization,
+                actor=self.admin,
+                decision=Organization.VerificationStatus.VERIFIED,
+            )
+
+    def test_invalid_verification_decision_is_rejected(self):
+        with self.assertRaises(ValueError):
+            decide_organization_verification(
+                organization=self.organization,
+                actor=self.admin,
+                decision=Organization.VerificationStatus.PENDING,
+            )
+
+    def test_rejected_organization_can_request_verification_again(self):
+        request_organization_verification(
+            organization=self.organization,
+            actor=self.owner,
+        )
+
+        decide_organization_verification(
+            organization=self.organization,
+            actor=self.admin,
+            decision=Organization.VerificationStatus.REJECTED,
+        )
+
+        event = request_organization_verification(
+            organization=self.organization,
+            actor=self.owner,
+            notes="Additional documents supplied.",
+        )
+
+        self.organization.refresh_from_db()
+
+        self.assertEqual(
+            self.organization.verification_status,
+            Organization.VerificationStatus.PENDING,
+        )
+        self.assertEqual(
+            event.previous_status,
+            Organization.VerificationStatus.REJECTED,
+        )
+
+    def test_verification_history_is_preserved(self):
+        request_organization_verification(
+            organization=self.organization,
+            actor=self.owner,
+        )
+
+        decide_organization_verification(
+            organization=self.organization,
+            actor=self.admin,
+            decision=Organization.VerificationStatus.REJECTED,
+        )
+
+        events = OrganizationVerificationEvent.objects.filter(
+            organization=self.organization,
+        ).order_by("created_at")
+
+        self.assertEqual(events.count(), 2)

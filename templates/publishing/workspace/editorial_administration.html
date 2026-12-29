@@ -1,0 +1,143 @@
+
+{% extends "public/base.html" %}
+{% load static %}
+
+{% block title %}Editorial administration — Freedum{% endblock %}
+
+{% block meta_description %}
+Manage editorial appointments and division responsibilities.
+{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/publishing-workspace.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="publishing-workspace">
+    <header class="workspace-heading">
+        <div>
+            <p class="workspace-eyebrow">FREEDUM GOVERNANCE</p>
+            <h1>Editorial administration</h1>
+            <p class="workspace-intro">
+                Manage division editors and reviewers while preserving
+                a record of previous appointments.
+            </p>
+        </div>
+
+        <a class="workspace-button"
+           href="{% url 'publishing_workspace:editorial' %}">
+            Editorial desk
+        </a>
+    </header>
+
+    <section class="workspace-articles">
+        <div class="workspace-section-heading">
+            <div>
+                <p class="workspace-eyebrow">APPOINTMENTS</p>
+                <h2>Make an appointment</h2>
+            </div>
+        </div>
+
+        <form method="post" class="workspace-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="assign">
+
+            {% if form.non_field_errors %}
+                <div class="workspace-empty" role="alert">
+                    {{ form.non_field_errors }}
+                </div>
+            {% endif %}
+
+            {% for field in form %}
+                <div class="workspace-form-field">
+                    <label for="{{ field.id_for_label }}">
+                        {{ field.label }}
+                    </label>
+                    {{ field }}
+                    {% for error in field.errors %}
+                        <p class="form-error" role="alert">{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endfor %}
+
+            <button type="submit" class="workspace-button">
+                Create appointment
+            </button>
+        </form>
+    </section>
+
+    <section class="workspace-articles">
+        <div class="workspace-section-heading">
+            <div>
+                <p class="workspace-eyebrow">EDITORIAL STRUCTURE</p>
+                <h2>Divisions and appointments</h2>
+            </div>
+            <span class="workspace-result-count">
+                {{ assignments|length }} appointments
+            </span>
+        </div>
+
+        {% for division in divisions %}
+            <section class="workspace-division">
+                <h3>{{ division.name }}</h3>
+
+                {% with division_assignments=assignments %}
+                    <div class="workspace-article-list">
+                        {% for assignment in division_assignments %}
+                            {% if assignment.division_id == division.id %}
+                                <article class="workspace-article">
+                                    <div class="workspace-article-main">
+                                        <h4>{{ assignment.profile.display_name }}</h4>
+
+                                        <div class="workspace-article-meta">
+                                            <span>{{ assignment.get_role_display }}</span>
+                                            <span aria-hidden="true">·</span>
+                                            {% if assignment.is_active %}
+                                                <span>Active</span>
+                                            {% else %}
+                                                <span>Revoked</span>
+                                            {% endif %}
+                                        </div>
+
+                                        <div class="workspace-article-byline">
+                                            Appointed by {{ assignment.assigned_by.get_username }}
+                                            · {{ assignment.created_at|date:"M j, Y" }}
+                                            {% if assignment.revoked_at %}
+                                                <br>
+                                                Revoked by {{ assignment.revoked_by.get_username }}
+                                                · {{ assignment.revoked_at|date:"M j, Y" }}
+                                            {% endif %}
+                                        </div>
+                                    </div>
+
+                                    {% if assignment.is_active %}
+                                        <div class="workspace-article-status">
+                                            <form method="post">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="action" value="revoke">
+                                                <input type="hidden" name="assignment_id"
+                                                       value="{{ assignment.pk }}">
+                                                <button type="submit"
+                                                        class="workspace-button"
+                                                        onclick="return confirm('Revoke this editorial appointment?')">
+                                                    Revoke
+                                                </button>
+                                            </form>
+                                        </div>
+                                    {% endif %}
+                                </article>
+                            {% endif %}
+                        {% empty %}
+                            <p>No appointments recorded.</p>
+                        {% endfor %}
+                    </div>
+                {% endwith %}
+            </section>
+        {% empty %}
+            <div class="workspace-empty">
+                <h3>No editorial divisions available.</h3>
+            </div>
+        {% endfor %}
+    </section>
+</section>
+{% endblock %}

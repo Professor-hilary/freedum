@@ -1,0 +1,70 @@
+{% extends "public/base.html" %}
+
+{% block title %}Sign in — Freedum{% endblock %}
+{% block meta_description %}Sign in to your Freedum account.{% endblock %}
+
+{% block content %}
+<section class="auth-page">
+    <div class="auth-panel">
+        <p class="auth-eyebrow">WELCOME BACK</p>
+        <h1>Sign in to Freedum</h1>
+        <p class="auth-intro">
+            Continue your work, contribute ideas, and take part in the
+            Freedum community.
+        </p>
+
+        <form method="post" class="auth-form">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next }}">
+
+            {% if form.non_field_errors %}
+                <div class="auth-error-summary" role="alert">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <div class="auth-field">
+                <label for="{{ form.email.id_for_label }}">Email address</label>
+                {{ form.email }}
+                {% for error in form.email.errors %}
+                    <p class="auth-field-error">{{ error }}</p>
+                {% endfor %}
+                <div class="auth-password-recovery">
+                    <a href="{% url 'password_reset' %}">
+                        Forgot your password?
+                    </a>
+                </div>
+            </div>
+
+            <div class="auth-field">
+                <label for="{{ form.password.id_for_label }}">Password</label>
+                {{ form.password }}
+                {% for error in form.password.errors %}
+                    <p class="auth-field-error">{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            <button type="submit" class="auth-submit">Sign in</button>
+        </form>
+
+        <p class="auth-switch">
+            Don't have an account?
+            <a href="{% url 'register' %}">Create one</a>
+        </p>
+    </div>
+
+    <aside class="auth-aside">
+        <p class="auth-aside-mark">freedum<span>.</span></p>
+        <h2>Ideas deserve a place to grow.</h2>
+        <p>
+            A space for publishing, research, invention, and the exchange
+            of knowledge.
+        </p>
+        <span class="auth-aside-motto">
+            Ideas. Research. Invention. Progress.
+        </span>
+    </aside>
+</section>
+{% endblock %}

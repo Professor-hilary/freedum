@@ -3,11 +3,27 @@
     {% load static %}
     <style>
       .feed-item {
-        background: var(--card-color); /* Light background for contrast */
-        border: 1px solid var(--card-border-color); /* Subtle border like SO */
-        border-radius: 5px;
-        margin-bottom: 15px;
-        box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.05);
+          background: var(--fd-surface);
+          border: 1px solid var(--fd-border);
+          border-radius: var(--fd-radius-md);
+          margin-bottom: 15px;
+          box-shadow: var(--fd-shadow-sm);
+          color: var(--fd-text);
+      }
+      
+      .feed-item .card-header {
+          background: var(--fd-surface-muted);
+          border-bottom: 1px solid var(--fd-border);
+          color: var(--fd-text);
+      }
+      
+      .feed-item .feed-item-body {
+          color: var(--fd-text);
+      }
+      
+      .feed-item .description,
+      .feed-item .topic {
+          color: var(--fd-text-muted);
       }
       
       .feed-item-body {

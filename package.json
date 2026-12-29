@@ -1,0 +1,48 @@
+{
+  "name": "freedum",
+  "version": "1.0.0",
+  "description": "An independent platform for publishing ideas, research, engineering and invention.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build:css": "tailwindcss -i ./frontend/css/input.css -o ./static/build/css/app.css --minify",
+    "build:js": "esbuild ./frontend/js/app.js --bundle --minify --outfile=./static/build/js/app.js",
+    "build": "npm run build:css && npm run build:js",
+    "watch:css": "tailwindcss -i ./frontend/css/input.css -o ./static/build/css/app.css --watch",
+    "watch:js": "esbuild ./frontend/js/app.js --bundle --outfile=./static/build/js/app.js --watch"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Professor-hilary/freedum.git"
+  },
+  "keywords": [],
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/Professor-hilary/freedum/issues"
+  },
+  "homepage": "https://github.com/Professor-hilary/freedum#readme",
+  "private": "true",
+  "dependencies": {
+    "alpinejs": "^3.17.6",
+    "dompurify": "^3.5.2",
+    "htmx.org": "^2.0.11",
+    "markdown-it": "^15.2.1",
+    "prosemirror-commands": "^1.7.3",
+    "prosemirror-history": "^1.5.3",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-markdown": "^1.14.3",
+    "prosemirror-model": "^1.26.0",
+    "prosemirror-schema-basic": "^1.2.5",
+    "prosemirror-schema-list": "^1.6.1",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.45.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "esbuild": "^0.28.2",
+    "tailwindcss": "^4.3.5"
+  }
+}

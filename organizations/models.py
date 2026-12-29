@@ -165,3 +165,48 @@ class Membership(models.Model):
 
     def __str__(self):
         return f"{self.user} u2014 {self.organization} ({self.role})"
+
+
+
+class OrganizationVerificationEvent(models.Model):
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.PROTECT,
+        related_name="verification_events",
+    )
+
+    previous_status = models.CharField(
+        max_length=20,
+        choices=Organization.VerificationStatus.choices,
+    )
+
+    new_status = models.CharField(
+        max_length=20,
+        choices=Organization.VerificationStatus.choices,
+    )
+
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="organization_verification_events",
+    )
+
+    notes = models.TextField(blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(
+                fields=["organization", "-created_at"],
+                name="org_verify_event_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.organization.name} — "
+            f"{self.get_previous_status_display()} to "
+            f"{self.get_new_status_display()}"
+        )

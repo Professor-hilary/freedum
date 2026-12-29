@@ -1,0 +1,129 @@
+
+{% extends "public/base.html" %}
+{% load static %}
+
+{% block title %}Editorial desk — Freedum{% endblock %}
+
+{% block meta_description %}
+Editorial review and publication workspace.
+{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/publishing-workspace.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="publishing-workspace">
+    <header class="workspace-heading">
+        <div>
+            <p class="workspace-eyebrow">FREEDUM EDITORIAL</p>
+            <h1>Editorial desk</h1>
+            <p class="workspace-intro">
+                Review submissions, track editorial decisions and oversee publication.
+            </p>
+        </div>
+
+        <div class="workspace-heading-actions">
+            {% if is_editorial_manager %}
+                <a class="workspace-button"
+                   href="{% url 'publishing_workspace:editorial-administration' %}">
+                    Editorial administration
+                </a>
+            {% endif %}
+        
+            <a class="workspace-button"
+               href="{% url 'publishing_workspace:dashboard' %}">
+                Contributor workspace
+            </a>
+        </div>
+    </header>
+
+    <section class="workspace-overview" aria-label="Editorial queue overview">
+        {% for metric in metrics %}
+            <div class="overview-card">
+                <span class="overview-label">{{ metric.label }}</span>
+                <strong>{{ metric.count }}</strong>
+            </div>
+        {% endfor %}
+    </section>
+
+    <section class="workspace-articles">
+        <div class="workspace-section-heading">
+            <div>
+                <p class="workspace-eyebrow">EDITORIAL WORKFLOW</p>
+                <h2>Editorial queue</h2>
+            </div>
+
+            <span class="workspace-result-count">
+                {{ total_articles }} items
+            </span>
+        </div>
+
+        {% if articles %}
+            <div class="workspace-article-list">
+                {% for article in articles %}
+                    <article class="workspace-article">
+                        <div class="workspace-article-main">
+                            <div class="workspace-article-meta">
+                                <span>{{ article.division.name }}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>{{ article.category.name }}</span>
+                            </div>
+
+                            <h3>
+                                <a href="{% url 'publishing_workspace:editorial-article' article.pk %}">
+                                    {{ article.title }}
+                                </a>
+                            </h3>
+
+                            {% if article.summary %}
+                                <p>{{ article.summary|truncatewords:28 }}</p>
+                            {% endif %}
+
+                            <div class="workspace-article-byline">
+                                Submitted by {{ article.author.display_name }}
+                                <span aria-hidden="true">·</span>
+                                Updated {{ article.updated_at|date:"M j, Y" }}
+                            </div>
+                        </div>
+
+                        <div class="workspace-article-status">
+                            <span class="status status-{{ article.status }}">
+                                {{ article.get_status_display }}
+                            </span>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+
+            {% if page_obj.has_other_pages %}
+                <nav class="workspace-pagination" aria-label="Editorial queue pages">
+                    {% if page_obj.has_previous %}
+                        <a href="?page={{ page_obj.previous_page_number }}">
+                            Previous
+                        </a>
+                    {% endif %}
+
+                    <span>
+                        Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                    </span>
+
+                    {% if page_obj.has_next %}
+                        <a href="?page={{ page_obj.next_page_number }}">
+                            Next
+                        </a>
+                    {% endif %}
+                </nav>
+            {% endif %}
+        {% else %}
+            <div class="workspace-empty">
+                <h3>No editorial items currently available.</h3>
+                <p>
+                    Submissions and review assignments visible to your
+                    account will appear here.
+                </p>
+            </div>
+        {% endif %}
+    </section>
+</section>
+{% endblock %}

@@ -1,7 +1,13 @@
 from django.db import transaction
 from django.utils import timezone
+from governance.models import GovernanceAssignment
+from governance.services import has_active_governance_role
 
-from .models import Membership, Organization
+from .models import (
+    Membership,
+    Organization,
+    OrganizationVerificationEvent,
+)
 
 
 def _lock_organization(organization):
@@ -345,3 +351,142 @@ def remove_membership(*, organization, actor, user):
     )
 
     return membership
+
+
+@transaction.atomic
+def update_organization_profile(
+    *,
+    organization,
+    actor,
+    **changes,
+):
+    organization = _lock_organization(organization)
+
+    _require_organization_manager(
+        organization=organization,
+        actor=actor,
+    )
+
+    allowed_fields = {
+        "name",
+        "slug",
+        "organization_type",
+        "description",
+        "website",
+        "location",
+    }
+
+    invalid_fields = set(changes) - allowed_fields
+
+    if invalid_fields:
+        raise ValueError(
+            f"Unsupported organization fields: " f"{', '.join(sorted(invalid_fields))}"
+        )
+
+    if not changes:
+        return organization
+
+    for field, value in changes.items():
+        setattr(organization, field, value)
+
+    organization.full_clean()
+    organization.save(
+        update_fields=[
+            *changes.keys(),
+            "updated_at",
+        ]
+    )
+
+    return organization
+
+
+@transaction.atomic
+def request_organization_verification(
+    *,
+    organization,
+    actor,
+    notes="",
+):
+    organization = _lock_organization(organization)
+
+    _require_organization_manager(
+        organization=organization,
+        actor=actor,
+    )
+
+    if organization.verification_status not in [
+        Organization.VerificationStatus.UNVERIFIED,
+        Organization.VerificationStatus.REJECTED,
+    ]:
+        raise ValueError(
+            "Only unverified or previously rejected organizations "
+            "can request verification."
+        )
+
+    previous_status = organization.verification_status
+
+    organization.verification_status = Organization.VerificationStatus.PENDING
+
+    organization.full_clean()
+    organization.save(
+        update_fields=[
+            "verification_status",
+            "updated_at",
+        ]
+    )
+
+    return OrganizationVerificationEvent.objects.create(
+        organization=organization,
+        previous_status=previous_status,
+        new_status=Organization.VerificationStatus.PENDING,
+        actor=actor,
+        notes=notes,
+    )
+
+
+@transaction.atomic
+def decide_organization_verification(
+    *,
+    organization,
+    actor,
+    decision,
+    notes="",
+):
+    if not has_active_governance_role(
+        actor,
+        GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
+    ):
+        raise PermissionError(
+            "Only active Governance Administrators can decide "
+            "organization verification requests."
+        )
+
+    if decision not in [
+        Organization.VerificationStatus.VERIFIED,
+        Organization.VerificationStatus.REJECTED,
+    ]:
+        raise ValueError("Invalid verification decision.")
+
+    organization = _lock_organization(organization)
+
+    if organization.verification_status != Organization.VerificationStatus.PENDING:
+        raise ValueError("Only pending verification requests can receive a decision.")
+
+    previous_status = organization.verification_status
+    organization.verification_status = decision
+
+    organization.full_clean()
+    organization.save(
+        update_fields=[
+            "verification_status",
+            "updated_at",
+        ]
+    )
+
+    return OrganizationVerificationEvent.objects.create(
+        organization=organization,
+        previous_status=previous_status,
+        new_status=decision,
+        actor=actor,
+        notes=notes,
+    )

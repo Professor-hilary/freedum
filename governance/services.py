@@ -40,18 +40,30 @@ def _has_role(actor, role):
     ).exists()
 
 
+def has_active_governance_role(actor, role):
+    """
+    Return whether an active user holds the requested
+    institutional governance appointment.
+    """
+    if actor is None or not actor.is_authenticated or not actor.is_active:
+        return False
+
+    return _has_role(actor, role)
+
+
 def _require_role(actor, *roles):
     _require_actor(actor)
 
-    if actor.is_superuser:
-        return
+    if not _has_any_role(actor, *roles):
+        raise PermissionDenied("You do not have the required governance authority.")
 
-    if not GovernanceAssignment.objects.filter(
+
+def _has_any_role(actor, *roles):
+    return GovernanceAssignment.objects.filter(
         user=actor,
         role__in=roles,
         revoked_at__isnull=True,
-    ).exists():
-        raise PermissionDenied("You do not have the required governance authority.")
+    ).exists()
 
 
 def _record_audit(
@@ -183,16 +195,10 @@ def assign_governance_role(
     if user is None or not user.is_active:
         raise ValidationError("The appointed account must be active.")
 
-    if role == GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR:
-        if not actor.is_superuser:
-            raise PermissionDenied(
-                "Only a superuser may appoint a governance administrator."
-            )
-    else:
-        _require_role(
-            actor,
-            GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
-        )
+    _require_role(
+        actor,
+        GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
+    )
 
     if actor.pk == user.pk:
         raise ValidationError("You cannot appoint yourself to a governance role.")
@@ -251,16 +257,21 @@ def revoke_governance_role(
     if assignment.user_id == actor.pk:
         raise ValidationError("You cannot revoke your own appointment.")
 
-    if assignment.role == GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR:
-        if not actor.is_superuser:
-            raise PermissionDenied(
-                "Only a superuser may revoke a governance administrator."
-            )
-    else:
-        _require_role(
-            actor,
-            GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
-        )
+    # if assignment.role == GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR:
+    #     if not actor.is_superuser:
+    #         raise PermissionDenied(
+    #             "Only a superuser may revoke a governance administrator."
+    #         )
+    # else:
+    #     _require_role(
+    #         actor,
+    #         GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
+    #     )
+
+    _require_role(
+        actor,
+        GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
+    )
 
     if assignment.role == GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR:
         active_administrators = list(
@@ -434,13 +445,9 @@ def update_draft_policy_version(
     if version.status != GovernancePolicyVersion.Status.DRAFT:
         raise ValidationError("Only draft policy versions may be edited.")
 
-    if (
-        version.authored_by_id != actor.pk
-        and not actor.is_superuser
-        and not _has_role(
-            actor,
-            GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
-        )
+    if version.authored_by_id != actor.pk and not _has_role(
+        actor,
+        GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
     ):
         raise PermissionDenied("You cannot edit another person's policy draft.")
 
@@ -491,15 +498,11 @@ def submit_policy_version(
     if version.status != GovernancePolicyVersion.Status.DRAFT:
         raise ValidationError("Only draft versions can be submitted.")
 
-    if (
-        version.authored_by_id != actor.pk
-        and not actor.is_superuser
-        and not _has_role(
-            actor,
-            GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
-        )
+    if version.authored_by_id != actor.pk and not _has_role(
+        actor,
+        GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
     ):
-        raise PermissionDenied("You cannot submit another person's draft.")
+        raise PermissionDenied("You cannot edit another person's policy draft.")
 
     version.status = GovernancePolicyVersion.Status.UNDER_REVIEW
     version.submitted_at = timezone.now()

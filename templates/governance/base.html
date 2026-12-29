@@ -1,0 +1,15 @@
+{% extends "public/base.html" %}
+{% load static %}
+
+{% block extra_head %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'css/governance.css' %}">
+{% endblock %}
+
+{% block content %}
+    <div class="governance-shell">
+        <div class="governance-container">
+            {% block governance_content %}{% endblock %}
+        </div>
+    </div>
+{% endblock %}

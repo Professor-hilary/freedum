@@ -1,0 +1,499 @@
+{% extends "main.html" %}
+{% load static %}
+
+{% block content %}
+<style>
+    .fd-publishing {
+        --fd-local-page: var(--fd-page, #f8f7f4);
+        --fd-local-surface: var(--fd-surface, #fff);
+        --fd-local-border: var(--fd-border, #deddd7);
+        --fd-local-text: var(--fd-text, #202a32);
+        --fd-local-muted: var(--fd-text-muted, #66717a);
+        --fd-local-brand: var(--fd-brand, #173b57);
+        color: var(--fd-local-text);
+        background: var(--fd-local-page);
+        min-height: 75vh;
+        padding: 48px 20px 72px;
+    }
+
+    .fd-publishing * {
+        box-sizing: border-box;
+    }
+
+    .fd-publishing-inner {
+        max-width: 1160px;
+        margin: 0 auto;
+    }
+
+    .fd-publishing-eyebrow {
+        color: var(--fd-local-muted);
+        font-size: .75rem;
+        font-weight: 700;
+        letter-spacing: .14em;
+        text-transform: uppercase;
+        margin-bottom: 12px;
+    }
+
+    .fd-publishing-heading {
+        max-width: 760px;
+        margin-bottom: 32px;
+    }
+
+    .fd-publishing-heading h1 {
+        color: var(--fd-local-text);
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: clamp(2.3rem, 5vw, 3.7rem);
+        font-weight: 500;
+        letter-spacing: -.045em;
+        line-height: 1.08;
+        margin: 0 0 16px;
+    }
+
+    .fd-publishing-heading p {
+        color: var(--fd-local-muted);
+        font-size: 1.05rem;
+        line-height: 1.7;
+        margin: 0;
+        max-width: 650px;
+    }
+
+    .fd-publishing-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 250px;
+        gap: 42px;
+        align-items: start;
+    }
+
+    .fd-publishing-toolbar {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 24px;
+    }
+
+    .fd-publishing-search {
+        display: flex;
+        width: 100%;
+        gap: 8px;
+    }
+
+    .fd-publishing-search input {
+        background: var(--fd-local-surface);
+        border: 1px solid var(--fd-local-border);
+        border-radius: 7px;
+        color: var(--fd-local-text);
+        flex: 1;
+        min-width: 0;
+        padding: 12px 14px;
+    }
+
+    .fd-publishing-search button {
+        background: var(--fd-local-brand);
+        border: 1px solid var(--fd-local-brand);
+        border-radius: 7px;
+        color: #fff;
+        cursor: pointer;
+        font-weight: 600;
+        padding: 0 20px;
+    }
+
+    .fd-article-list {
+        display: grid;
+        gap: 16px;
+    }
+
+    .fd-article-card {
+        background: var(--fd-local-surface);
+        border: 1px solid var(--fd-local-border);
+        border-radius: 10px;
+        padding: 25px 27px;
+        transition: border-color 180ms ease, transform 180ms ease;
+    }
+
+    .fd-article-card:hover {
+        border-color: var(--fd-local-brand);
+        transform: translateY(-2px);
+    }
+
+    .fd-article-meta {
+        color: var(--fd-local-muted);
+        display: flex;
+        flex-wrap: wrap;
+        font-size: .78rem;
+        gap: 8px 14px;
+        margin-bottom: 12px;
+    }
+
+    .fd-article-meta a,
+    .fd-article-category,
+    .fd-publishing-sidebar a {
+        color: var(--fd-local-brand);
+        text-decoration: none;
+    }
+
+    .fd-article-meta a:hover,
+    .fd-article-category:hover,
+    .fd-publishing-sidebar a:hover {
+        text-decoration: underline;
+    }
+
+    .fd-article-card h2 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: clamp(1.35rem, 2.5vw, 1.8rem);
+        font-weight: 500;
+        letter-spacing: -.02em;
+        line-height: 1.25;
+        margin: 0 0 10px;
+    }
+
+    .fd-article-card h2 a {
+        color: var(--fd-local-text);
+        text-decoration: none;
+    }
+
+    .fd-article-card h2 a:hover {
+        color: var(--fd-local-brand);
+    }
+
+    .fd-article-summary {
+        color: var(--fd-local-muted);
+        line-height: 1.7;
+        margin: 0 0 18px;
+    }
+
+    .fd-article-footer {
+        align-items: center;
+        border-top: 1px solid var(--fd-local-border);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        justify-content: space-between;
+        padding-top: 15px;
+    }
+
+    .fd-article-category {
+        font-size: .8rem;
+        font-weight: 700;
+    }
+
+    .fd-article-read {
+        color: var(--fd-local-brand);
+        font-size: .85rem;
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    .fd-publishing-sidebar {
+        background: var(--fd-local-surface);
+        border: 1px solid var(--fd-local-border);
+        border-radius: 10px;
+        padding: 22px;
+    }
+
+    .fd-publishing-sidebar h2 {
+        font-size: .85rem;
+        font-weight: 800;
+        letter-spacing: .08em;
+        margin: 0 0 15px;
+        text-transform: uppercase;
+    }
+
+    .fd-publishing-sidebar ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .fd-publishing-sidebar li {
+        border-top: 1px solid var(--fd-local-border);
+        padding: 11px 0;
+    }
+
+    .fd-publishing-sidebar li:first-child {
+        border-top: 0;
+    }
+
+    .fd-publishing-sidebar a {
+        font-size: .9rem;
+        line-height: 1.4;
+    }
+
+    .fd-publishing-sidebar .fd-selected-link {
+        font-weight: 800;
+    }
+
+    .fd-publishing-sidebar .fd-sidebar-secondary {
+        display: block;
+        margin: 8px 0 0 12px;
+    }
+
+    .fd-publishing-empty {
+        background: var(--fd-local-surface);
+        border: 1px dashed var(--fd-local-border);
+        border-radius: 10px;
+        color: var(--fd-local-muted);
+        padding: 38px 24px;
+        text-align: center;
+    }
+
+    .fd-publishing-empty h2 {
+        color: var(--fd-local-text);
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 1.5rem;
+        font-weight: 500;
+        margin: 0 0 8px;
+    }
+
+    .fd-pagination {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        justify-content: space-between;
+        margin-top: 28px;
+    }
+
+    .fd-pagination a {
+        border: 1px solid var(--fd-local-border);
+        border-radius: 7px;
+        color: var(--fd-local-brand);
+        padding: 9px 14px;
+        text-decoration: none;
+    }
+
+    .fd-pagination a:hover {
+        border-color: var(--fd-local-brand);
+    }
+
+    .fd-pagination span {
+        color: var(--fd-local-muted);
+        font-size: .85rem;
+    }
+
+    @media (max-width: 800px) {
+        .fd-publishing-layout {
+            grid-template-columns: 1fr;
+            gap: 28px;
+        }
+
+        .fd-publishing-sidebar {
+            order: -1;
+        }
+    }
+
+    @media (max-width: 520px) {
+        .fd-publishing {
+            padding: 32px 14px 50px;
+        }
+
+        .fd-article-card {
+            padding: 20px;
+        }
+
+        .fd-publishing-search button {
+            padding: 0 13px;
+        }
+    }
+</style>
+
+<div class="fd-publishing">
+    <div class="fd-publishing-inner">
+
+        <header class="fd-publishing-heading">
+            <div class="fd-publishing-eyebrow">
+                Freedum / Publications
+            </div>
+
+            <h1>
+                Ideas. Research. Invention. Progress.
+            </h1>
+
+            <p>
+                A growing body of ideas, research and technical work.
+                Explore perspectives, knowledge and innovations from
+                contributors across disciplines.
+            </p>
+        </header>
+
+        <div class="fd-publishing-layout">
+
+            <main>
+                <div class="fd-publishing-toolbar">
+                    <form
+                        class="fd-publishing-search"
+                        method="get"
+                        action="{{ request.path }}"
+                        role="search"
+                    >
+                        <input
+                            type="search"
+                            name="q"
+                            value="{{ search_query }}"
+                            placeholder="Search publications..."
+                            aria-label="Search publications"
+                        >
+
+                        <button type="submit">Search</button>
+                    </form>
+                </div>
+
+                {% if selected_division or selected_category %}
+                    <div class="fd-article-meta" style="margin-bottom: 18px;">
+                        <a href="{% url 'publishing:article-list' %}">
+                            All publications
+                        </a>
+
+                        {% if selected_division %}
+                            <span>›</span>
+                            <a href="{% url 'publishing:division' selected_division.slug %}">
+                                {{ selected_division.name }}
+                            </a>
+                        {% endif %}
+
+                        {% if selected_category %}
+                            <span>›</span>
+                            <strong>{{ selected_category.name }}</strong>
+                        {% endif %}
+                    </div>
+                {% endif %}
+
+                {% if articles %}
+                    <div class="fd-article-list">
+                        {% for article in articles %}
+                            <article class="fd-article-card">
+
+                                <div class="fd-article-meta">
+                                    <span>
+                                        {{ article.published_at|date:"M j, Y" }}
+                                    </span>
+
+                                    {% if article.author.display_name %}
+                                        <span>
+                                            By {{ article.author.display_name }}
+                                        </span>
+                                    {% endif %}
+
+                                    {% if article.organization %}
+                                        <span>
+                                            {{ article.organization.name }}
+                                        </span>
+                                    {% endif %}
+                                </div>
+
+                                <h2>
+                                    <a href="{% url 'publishing:article-detail' article.slug %}">
+                                        {{ article.title }}
+                                    </a>
+                                </h2>
+
+                                {% if article.summary %}
+                                    <p class="fd-article-summary">
+                                        {{ article.summary }}
+                                    </p>
+                                {% endif %}
+
+                                <div class="fd-article-footer">
+                                    <a
+                                        class="fd-article-category"
+                                        href="{% url 'publishing:category' article.division.slug article.category.slug %}"
+                                    >
+                                        {{ article.category.name }}
+                                    </a>
+
+                                    <a
+                                        class="fd-article-read"
+                                        href="{% url 'publishing:article-detail' article.slug %}"
+                                    >
+                                        Read publication →
+                                    </a>
+                                </div>
+
+                            </article>
+                        {% endfor %}
+                    </div>
+
+                    {% if page_obj.has_other_pages %}
+                        <nav class="fd-pagination" aria-label="Publication pages">
+
+                            {% if page_obj.has_previous %}
+                                <a href="?q={{ search_query|urlencode }}&page={{ page_obj.previous_page_number }}">
+                                    ← Previous
+                                </a>
+                            {% else %}
+                                <span></span>
+                            {% endif %}
+
+                            <span>
+                                Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                            </span>
+
+                            {% if page_obj.has_next %}
+                                <a href="?q={{ search_query|urlencode }}&page={{ page_obj.next_page_number }}">
+                                    Next →
+                                </a>
+                            {% endif %}
+
+                        </nav>
+                    {% endif %}
+
+                {% else %}
+                    <div class="fd-publishing-empty">
+                        <h2>No publications found</h2>
+
+                        {% if search_query %}
+                            <p>
+                                No published articles matched
+                                "{{ search_query }}".
+                                Try another search term.
+                            </p>
+                        {% else %}
+                            <p>
+                                There are no publications in this section yet.
+                                New work will appear here when published.
+                            </p>
+                        {% endif %}
+                    </div>
+                {% endif %}
+            </main>
+
+            <aside class="fd-publishing-sidebar">
+                <h2>Explore divisions</h2>
+
+                <ul>
+                    <li>
+                        <a
+                            href="{% url 'publishing:article-list' %}"
+                            {% if not selected_division %}class="fd-selected-link"{% endif %}
+                        >
+                            All publications
+                        </a>
+                    </li>
+
+                    {% for division in divisions %}
+                        <li>
+                            <a
+                                href="{% url 'publishing:division' division.slug %}"
+                                {% if selected_division.pk == division.pk %}class="fd-selected-link"{% endif %}
+                            >
+                                {{ division.name }}
+                            </a>
+
+                            {% if selected_division.pk == division.pk %}
+                                {% for category in categories %}
+                                    <a
+                                        class="fd-sidebar-secondary"
+                                        href="{% url 'publishing:category' division.slug category.slug %}"
+                                        {% if selected_category.pk == category.pk %}style="font-weight: 800;"{% endif %}
+                                    >
+                                        {{ category.name }}
+                                    </a>
+                                {% endfor %}
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            </aside>
+
+        </div>
+    </div>
+</div>
+{% endblock %}
