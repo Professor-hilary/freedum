@@ -41,45 +41,33 @@ def _require_division_editor(actor, division):
 
 
 def _require_authenticated_actor(actor):
-    if not actor or not actor.is_authenticated:
-        raise ValidationError("An authenticated user is required.")
+    if not actor or not actor.is_authenticated or not actor.is_active:
+        raise ValidationError("An active authenticated user is required.")
 
 
 def _require_editorial_manager(actor, division, target_role):
     """
-    Enforce Freedum editorial appointment authority.
+    Governance Administrators manage Division Editor appointments.
 
-    Governance Administrators may appoint and revoke editorial
-    assignments across divisions.
-
-    Active Division Editors may appoint and revoke reviewers
-    only within their own division.
+    Division Editors manage Reviewer appointments within
+    their own division.
     """
-    is_governance_administrator = has_active_governance_role(
-        actor,
-        GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
-    )
-
-    if is_governance_administrator:
+    if target_role == EditorialAssignment.Role.DIVISION_EDITOR:
+        if not has_active_governance_role(
+            actor,
+            GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
+        ):
+            raise ValidationError(
+                "Only Governance Administrators may appoint or revoke "
+                "Division Editors."
+            )
         return
 
-    if target_role != EditorialAssignment.Role.REVIEWER:
-        raise ValidationError(
-            "Only Governance Administrators may appoint or revoke " "Division Editors."
-        )
+    if target_role == EditorialAssignment.Role.REVIEWER:
+        _require_division_editor(actor, division)
+        return
 
-    is_division_editor = EditorialAssignment.objects.filter(
-        profile__user=actor,
-        division=division,
-        role=EditorialAssignment.Role.DIVISION_EDITOR,
-        revoked_at__isnull=True,
-    ).exists()
-
-    if not is_division_editor:
-        raise ValidationError(
-            "You do not have authority to manage reviewers "
-            "in this editorial division."
-        )
+    raise ValidationError("Unsupported editorial assignment role.")
 
 
 @transaction.atomic
@@ -257,11 +245,7 @@ def assign_article_reviewer(*, article, reviewer, actor):
         raise ValidationError("Reviewers cannot be assigned in an inactive division.")
 
     # Reuse the existing editorial authority policy.
-    _require_editorial_manager(
-        actor,
-        division,
-        EditorialAssignment.Role.REVIEWER,
-    )
+    _require_division_editor(actor, division)
 
     try:
         reviewer = Profile.objects.select_related("user").get(pk=reviewer.pk)
@@ -422,8 +406,8 @@ def publish_article(*, article, actor):
     """
     Publish an approved article.
 
-    Publication is restricted to Freedum superusers and
-    active Division Editors appointed to the article's division.
+    Publication is restricted to active Division Editors
+    appointed to the article's editorial division.
 
     Review approval and publication are separate actions.
     """
@@ -474,19 +458,7 @@ def publish_article(*, article, actor):
             "Articles in inactive editorial divisions cannot be published."
         )
 
-    if not actor.is_superuser:
-        is_division_editor = EditorialAssignment.objects.filter(
-            profile__user=actor,
-            division=division,
-            role=EditorialAssignment.Role.DIVISION_EDITOR,
-            revoked_at__isnull=True,
-        ).exists()
-
-        if not is_division_editor:
-            raise ValidationError(
-                "Only an active Division Editor appointed to this division "
-                "may publish its articles."
-            )
+    _require_division_editor(actor, division)
 
     locked_article.status = Article.Status.PUBLISHED
     locked_article.published_at = timezone.now()

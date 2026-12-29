@@ -21,8 +21,12 @@ GOVERNANCE_ROLES = [role for role, _label in GovernanceAssignment.Role.choices]
 
 
 def _has_governance_role(user, *roles):
+    if not user or not user.is_authenticated or not user.is_active:
+        return False
+
     return GovernanceAssignment.objects.filter(
         user=user,
+        user__is_active=True,
         role__in=roles,
         revoked_at__isnull=True,
     ).exists()
