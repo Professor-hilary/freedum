@@ -617,19 +617,23 @@ class EditorialAssignmentServiceTests(TestCase):
         self.assertEqual(assignment.division, self.other_division)
         self.assertEqual(assignment.assigned_by, self.admin_user)
 
-    def test_governance_administrator_can_appoint_reviewer(self):
-        assignment = assign_editorial_assignment(
-            actor=self.admin_user,
-            profile=self.reviewer_profile,
-            division=self.division,
-            role=EditorialAssignment.Role.REVIEWER,
-        )
+    def test_governance_administrator_cannot_appoint_reviewer(self):
+        with self.assertRaises(ValidationError):
+            assign_editorial_assignment(
+                actor=self.admin_user,
+                profile=self.reviewer_profile,
+                division=self.division,
+                role=EditorialAssignment.Role.REVIEWER,
+            )
 
-        self.assertEqual(
-            assignment.role,
-            EditorialAssignment.Role.REVIEWER,
+        self.assertFalse(
+            EditorialAssignment.objects.filter(
+                profile=self.reviewer_profile,
+                division=self.division,
+                role=EditorialAssignment.Role.REVIEWER,
+                revoked_at__isnull=True,
+            ).exists()
         )
-        self.assertEqual(assignment.division, self.division)
 
     def test_division_editor_can_appoint_reviewer_in_own_division(self):
         assignment = assign_editorial_assignment(
@@ -691,7 +695,7 @@ class EditorialAssignmentServiceTests(TestCase):
 
         with self.assertRaises(ValidationError):
             assign_editorial_assignment(
-                actor=self.admin_user,
+                actor=self.editor_user,
                 profile=self.reviewer_profile,
                 division=self.division,
                 role=EditorialAssignment.Role.REVIEWER,
@@ -699,7 +703,7 @@ class EditorialAssignmentServiceTests(TestCase):
 
     def test_duplicate_active_assignment_is_rejected(self):
         assign_editorial_assignment(
-            actor=self.admin_user,
+            actor=self.editor_user,
             profile=self.reviewer_profile,
             division=self.division,
             role=EditorialAssignment.Role.REVIEWER,
@@ -707,7 +711,7 @@ class EditorialAssignmentServiceTests(TestCase):
 
         with self.assertRaises(ValidationError):
             assign_editorial_assignment(
-                actor=self.admin_user,
+                actor=self.editor_user,
                 profile=self.reviewer_profile,
                 division=self.division,
                 role=EditorialAssignment.Role.REVIEWER,
@@ -723,22 +727,22 @@ class EditorialAssignmentServiceTests(TestCase):
             1,
         )
 
-    def test_governance_administrator_can_revoke_editorial_assignment(self):
+    def test_governance_administrator_cannot_revoke_reviewer_assignment(self):
         assignment = assign_editorial_assignment(
-            actor=self.admin_user,
+            actor=self.editor_user,
             profile=self.reviewer_profile,
             division=self.division,
             role=EditorialAssignment.Role.REVIEWER,
         )
 
-        revoked = revoke_editorial_assignment(
-            actor=self.admin_user,
-            assignment=assignment,
-        )
+        with self.assertRaises(ValidationError):
+            revoke_editorial_assignment(
+                actor=self.admin_user,
+                assignment=assignment,
+            )
 
-        self.assertFalse(revoked.is_active)
-        self.assertEqual(revoked.revoked_by, self.admin_user)
-        self.assertIsNotNone(revoked.revoked_at)
+        assignment.refresh_from_db()
+        self.assertTrue(assignment.is_active)
 
     def test_division_editor_can_revoke_reviewer_in_own_division(self):
         assignment = assign_editorial_assignment(
@@ -757,11 +761,11 @@ class EditorialAssignmentServiceTests(TestCase):
         self.assertEqual(revoked.revoked_by, self.editor_user)
 
     def test_division_editor_cannot_revoke_reviewer_in_another_division(self):
-        assignment = assign_editorial_assignment(
-            actor=self.admin_user,
+        assignment = EditorialAssignment.objects.create(
             profile=self.reviewer_profile,
             division=self.other_division,
             role=EditorialAssignment.Role.REVIEWER,
+            assigned_by=self.admin_user,
         )
 
         with self.assertRaises(ValidationError):
@@ -792,7 +796,7 @@ class EditorialAssignmentServiceTests(TestCase):
 
     def test_staff_without_editorial_authority_cannot_revoke_assignment(self):
         assignment = assign_editorial_assignment(
-            actor=self.admin_user,
+            actor=self.editor_user,
             profile=self.reviewer_profile,
             division=self.division,
             role=EditorialAssignment.Role.REVIEWER,
@@ -809,19 +813,19 @@ class EditorialAssignmentServiceTests(TestCase):
 
     def test_revoked_assignment_can_be_reappointed_without_losing_history(self):
         original = assign_editorial_assignment(
-            actor=self.admin_user,
+            actor=self.editor_user,
             profile=self.reviewer_profile,
             division=self.division,
             role=EditorialAssignment.Role.REVIEWER,
         )
 
         revoke_editorial_assignment(
-            actor=self.admin_user,
+            actor=self.editor_user,
             assignment=original,
         )
 
         replacement = assign_editorial_assignment(
-            actor=self.admin_user,
+            actor=self.editor_user,
             profile=self.reviewer_profile,
             division=self.division,
             role=EditorialAssignment.Role.REVIEWER,
@@ -844,20 +848,20 @@ class EditorialAssignmentServiceTests(TestCase):
 
     def test_already_revoked_assignment_cannot_be_revoked_again(self):
         assignment = assign_editorial_assignment(
-            actor=self.admin_user,
+            actor=self.editor_user,
             profile=self.reviewer_profile,
             division=self.division,
             role=EditorialAssignment.Role.REVIEWER,
         )
 
         revoke_editorial_assignment(
-            actor=self.admin_user,
+            actor=self.editor_user,
             assignment=assignment,
         )
 
         with self.assertRaises(ValidationError):
             revoke_editorial_assignment(
-                actor=self.admin_user,
+                actor=self.editor_user,
                 assignment=assignment,
             )
 
@@ -1100,19 +1104,19 @@ class ArticleReviewerAssignmentServiceTests(TestCase):
             current_review_round=review_round,
         )
 
-    def test_superuser_can_assign_an_appointed_reviewer(self):
+    def test_superuser_without_division_editor_appointment_cannot_assign_reviewer(self):
         article = self.create_article()
 
-        assignment = assign_article_reviewer(
-            article=article,
-            reviewer=self.reviewer_profile,
-            actor=self.admin,
-        )
+        with self.assertRaises(ValidationError):
+            assign_article_reviewer(
+                article=article,
+                reviewer=self.reviewer_profile,
+                actor=self.admin,
+            )
 
-        self.assertEqual(assignment.article, article)
-        self.assertEqual(assignment.reviewer, self.reviewer_profile)
-        self.assertEqual(assignment.assigned_by, self.admin)
-        self.assertEqual(assignment.review_round, 1)
+        self.assertFalse(
+            ArticleReviewAssignment.objects.filter(article=article).exists()
+        )
 
     def test_division_editor_can_assign_reviewer_in_own_division(self):
         article = self.create_article()
@@ -1214,7 +1218,7 @@ class ArticleReviewerAssignmentServiceTests(TestCase):
         assign_article_reviewer(
             article=article,
             reviewer=self.reviewer_profile,
-            actor=self.admin,
+            actor=self.editor_user,
         )
 
         with self.assertRaises(ValidationError):
@@ -1230,7 +1234,7 @@ class ArticleReviewerAssignmentServiceTests(TestCase):
         assignment = assign_article_reviewer(
             article=article,
             reviewer=self.reviewer_profile,
-            actor=self.admin,
+            actor=self.editor_user,
         )
 
         self.assertEqual(assignment.review_round, 3)
@@ -1647,19 +1651,20 @@ class ArticlePublicationServiceTests(TestCase):
         self.assertEqual(published.published_by, self.editor_user)
         self.assertIsNotNone(published.published_at)
 
-    def test_superuser_can_publish_approved_article(self):
+    def test_superuser_without_division_editor_appointment_cannot_publish(self):
         article = self.create_approved_article()
 
-        published = publish_article(
-            article=article,
-            actor=self.admin_user,
-        )
+        with self.assertRaises(ValidationError):
+            publish_article(
+                article=article,
+                actor=self.admin_user,
+            )
 
-        self.assertEqual(
-            published.status,
-            Article.Status.PUBLISHED,
-        )
-        self.assertEqual(published.published_by, self.admin_user)
+        article.refresh_from_db()
+
+        self.assertEqual(article.status, Article.Status.APPROVED)
+        self.assertIsNone(article.published_at)
+        self.assertIsNone(article.published_by)
 
     def test_division_editor_can_publish_organizational_article(self):
         organization = create_organization(
@@ -2320,7 +2325,7 @@ class EditorialWorkspaceViewTests(TestCase):
             ).exists()
         )
 
-    def test_governance_administrator_can_appoint_reviewer(self):
+    def test_governance_administrator_cannot_appoint_reviewer(self):
         self.client.force_login(self.admin)
 
         response = self.client.post(
@@ -2333,17 +2338,13 @@ class EditorialWorkspaceViewTests(TestCase):
             },
         )
 
-        self.assertRedirects(
-            response,
-            self.editorial_administration_url(),
-        )
+        self.assertEqual(response.status_code, 200)
 
-        self.assertTrue(
+        self.assertFalse(
             EditorialAssignment.objects.filter(
                 profile=self.author_profile,
                 division=self.other_division,
                 role=EditorialAssignment.Role.REVIEWER,
-                assigned_by=self.admin,
                 revoked_at__isnull=True,
             ).exists()
         )
@@ -2421,7 +2422,7 @@ class EditorialWorkspaceViewTests(TestCase):
             ).exists()
         )
 
-    def test_governance_administrator_can_revoke_appointment_and_preserve_history(self):
+    def test_division_editor_can_revoke_reviewer_appointment_and_preserve_history(self):
         assignment = EditorialAssignment.objects.get(
             profile=self.reviewer_profile,
             division=self.division,
@@ -2429,7 +2430,7 @@ class EditorialWorkspaceViewTests(TestCase):
             revoked_at__isnull=True,
         )
 
-        self.client.force_login(self.admin)
+        self.client.force_login(self.editor_user)
 
         response = self.client.post(
             self.editorial_administration_url(),
@@ -2448,7 +2449,7 @@ class EditorialWorkspaceViewTests(TestCase):
 
         self.assertFalse(assignment.is_active)
         self.assertIsNotNone(assignment.revoked_at)
-        self.assertEqual(assignment.revoked_by, self.admin)
+        self.assertEqual(assignment.revoked_by, self.editor_user)
 
     def test_ordinary_contributor_cannot_access_administration(self):
         self.client.force_login(self.author_user)

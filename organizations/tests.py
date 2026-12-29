@@ -3,6 +3,7 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.utils import timezone
 from unittest.mock import patch
+from governance.models import GovernanceAssignment
 
 from .services import (
     activate_membership,
@@ -817,6 +818,12 @@ class OrganizationGovernanceServiceTests(TestCase):
             username="platform_admin",
             email="platform_admin@example.com",
             password="TestPassword123!",
+        )
+
+        GovernanceAssignment.objects.create(
+            user=self.admin,
+            role=GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
+            assigned_by=self.admin,
         )
 
         self.organization = create_organization(
