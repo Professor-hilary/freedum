@@ -1,3 +1,4 @@
+from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.utils import timezone
@@ -16,14 +17,17 @@ from .models import (
     ArticleRevision,
     ArticleReview,
     ArticleReviewAssignment,
+    ArticleWorkflowEvent,
     EditorialAssignment,
 )
+
 from .services import (
     assign_article_reviewer,
     assign_editorial_assignment,
     create_article,
     publish_article,
     revoke_editorial_assignment,
+    return_rejected_article_for_revision,
     save_article,
     submit_article_for_review,
     submit_article_review,
@@ -2471,4 +2475,470 @@ class EditorialWorkspaceViewTests(TestCase):
         self.assertEqual(
             response.url,
             reverse("publishing_workspace:dashboard"),
+        )
+
+
+class RejectedArticleRecoveryTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.editor_user = User.objects.create_user(
+            username="recovery_editor",
+            email="recovery-editor@example.com",
+            password="test-password",
+        )
+        cls.author_user = User.objects.create_user(
+            username="recovery_author",
+            email="recovery-author@example.com",
+            password="test-password",
+        )
+        cls.reviewer_user = User.objects.create_user(
+            username="recovery_reviewer",
+            email="recovery-reviewer@example.com",
+            password="test-password",
+        )
+        cls.outsider_user = User.objects.create_user(
+            username="recovery_outsider",
+            email="recovery-outsider@example.com",
+            password="test-password",
+        )
+
+        cls.editor_profile = Profile.objects.create(
+            user=cls.editor_user,
+            display_name="Recovery Editor",
+        )
+        cls.author_profile = Profile.objects.create(
+            user=cls.author_user,
+            display_name="Recovery Author",
+        )
+        cls.reviewer_profile = Profile.objects.create(
+            user=cls.reviewer_user,
+            display_name="Recovery Reviewer",
+        )
+        cls.outsider_profile = Profile.objects.create(
+            user=cls.outsider_user,
+            display_name="Recovery Outsider",
+        )
+
+        cls.division = EditorialDivision.objects.get(
+            slug="engineering-technology",
+        )
+
+        cls.category = Category.objects.create(
+            division=cls.division,
+            name="Recovery Testing",
+            slug="recovery-testing",
+        )
+
+        EditorialAssignment.objects.create(
+            profile=cls.editor_profile,
+            division=cls.division,
+            role=EditorialAssignment.Role.DIVISION_EDITOR,
+            assigned_by=cls.editor_user,
+        )
+
+    def create_rejected_article(self):
+        article, initial_revision = create_article(
+            actor=self.author_user,
+            author=self.author_profile,
+            division=self.division,
+            category=self.category,
+            title="Article Awaiting Recovery",
+            slug="article-awaiting-recovery",
+            summary="Original summary.",
+            body="Original article content.",
+            change_summary="Initial submission.",
+        )
+
+        article.status = Article.Status.REJECTED
+        article.current_review_round = 1
+        article.save(
+            update_fields=[
+                "status",
+                "current_review_round",
+                "updated_at",
+            ]
+        )
+
+        assignment = ArticleReviewAssignment.objects.create(
+            article=article,
+            review_round=1,
+            reviewer=self.reviewer_profile,
+            assigned_by=self.editor_user,
+        )
+
+        review = ArticleReview.objects.create(
+            article=article,
+            review_round=1,
+            reviewer=self.reviewer_profile,
+            decision=ArticleReview.Decision.REJECTED,
+            feedback="The methodology requires substantial clarification.",
+        )
+
+        return article, initial_revision, assignment, review
+
+    def test_division_editor_can_return_rejected_article_for_revision(self):
+        article, _, _, review = self.create_rejected_article()
+
+        updated_article, event = return_rejected_article_for_revision(
+            article=article,
+            actor=self.editor_user,
+            note="Please clarify the methodology and supporting evidence.",
+        )
+
+        self.assertEqual(
+            updated_article.status,
+            Article.Status.REVISION_REQUESTED,
+        )
+        self.assertEqual(event.article, article)
+        self.assertEqual(event.actor, self.editor_user)
+        self.assertEqual(
+            event.event_type,
+            ArticleWorkflowEvent.EventType.RETURNED_FOR_REVISION,
+        )
+        self.assertEqual(event.from_status, Article.Status.REJECTED)
+        self.assertEqual(
+            event.to_status,
+            Article.Status.REVISION_REQUESTED,
+        )
+        self.assertEqual(event.review_round, 1)
+
+        review.refresh_from_db()
+
+        self.assertEqual(
+            review.decision,
+            ArticleReview.Decision.REJECTED,
+        )
+        self.assertEqual(
+            review.feedback,
+            "The methodology requires substantial clarification.",
+        )
+
+    def test_original_review_and_assignment_are_preserved(self):
+        article, _, assignment, review = self.create_rejected_article()
+
+        return_rejected_article_for_revision(
+            article=article,
+            actor=self.editor_user,
+            note="Please address the review feedback.",
+        )
+
+        self.assertTrue(
+            ArticleReview.objects.filter(
+                pk=review.pk,
+                decision=ArticleReview.Decision.REJECTED,
+                review_round=1,
+            ).exists()
+        )
+
+        self.assertTrue(
+            ArticleReviewAssignment.objects.filter(
+                pk=assignment.pk,
+                review_round=1,
+            ).exists()
+        )
+
+    def test_ordinary_contributor_cannot_return_rejected_article(self):
+        article, _, _, _ = self.create_rejected_article()
+
+        with self.assertRaises(ValidationError):
+            return_rejected_article_for_revision(
+                article=article,
+                actor=self.outsider_user,
+                note="Please revise this article.",
+            )
+
+        article.refresh_from_db()
+        self.assertEqual(article.status, Article.Status.REJECTED)
+
+        self.assertFalse(ArticleWorkflowEvent.objects.filter(article=article).exists())
+
+    def test_reviewer_cannot_return_rejected_article(self):
+        article, _, _, _ = self.create_rejected_article()
+
+        with self.assertRaises(ValidationError):
+            return_rejected_article_for_revision(
+                article=article,
+                actor=self.reviewer_user,
+                note="Please revise this article.",
+            )
+
+        article.refresh_from_db()
+        self.assertEqual(article.status, Article.Status.REJECTED)
+
+    def test_editor_cannot_return_article_from_another_division(self):
+        other_division = EditorialDivision.objects.create(
+            name="Recovery Research",
+            slug="recovery-research",
+        )
+
+        other_category = Category.objects.create(
+            division=other_division,
+            name="Recovery Research Category",
+            slug="recovery-research-category",
+        )
+
+        article, _ = create_article(
+            actor=self.author_user,
+            author=self.author_profile,
+            division=other_division,
+            category=other_category,
+            title="Article in Another Division",
+            slug="article-in-another-recovery-division",
+        )
+
+        article.status = Article.Status.REJECTED
+        article.current_review_round = 1
+        article.save(
+            update_fields=[
+                "status",
+                "current_review_round",
+                "updated_at",
+            ]
+        )
+
+        with self.assertRaises(ValidationError):
+            return_rejected_article_for_revision(
+                article=article,
+                actor=self.editor_user,
+                note="Please revise this article.",
+            )
+
+    def test_return_requires_a_meaningful_note(self):
+        article, _, _, _ = self.create_rejected_article()
+
+        with self.assertRaises(ValidationError):
+            return_rejected_article_for_revision(
+                article=article,
+                actor=self.editor_user,
+                note="   ",
+            )
+
+        article.refresh_from_db()
+        self.assertEqual(article.status, Article.Status.REJECTED)
+
+    def test_only_rejected_articles_can_be_returned(self):
+        article, _, _, _ = self.create_rejected_article()
+
+        article.status = Article.Status.DRAFT
+        article.save(update_fields=["status", "updated_at"])
+
+        with self.assertRaises(ValidationError):
+            return_rejected_article_for_revision(
+                article=article,
+                actor=self.editor_user,
+                note="Please revise this article.",
+            )
+
+        self.assertFalse(ArticleWorkflowEvent.objects.filter(article=article).exists())
+
+    def test_author_can_revise_and_resubmit_after_editor_return(self):
+        article, initial_revision, assignment, review = self.create_rejected_article()
+
+        article, event = return_rejected_article_for_revision(
+            article=article,
+            actor=self.editor_user,
+            note="Clarify the methodology and provide supporting evidence.",
+        )
+
+        article, new_revision = save_article(
+            article=article,
+            actor=self.author_user,
+            title="Article Awaiting Recovery u2014 Revised",
+            slug=article.slug,
+            division=self.division,
+            category=self.category,
+            summary="Revised summary.",
+            body="Revised article content with additional evidence.",
+            change_summary="Addressed editorial feedback.",
+        )
+
+        self.assertEqual(article.status, Article.Status.DRAFT)
+        self.assertEqual(new_revision.revision_number, 2)
+        self.assertEqual(new_revision.created_by, self.author_profile)
+        self.assertEqual(article.revisions.count(), 2)
+
+        self.assertEqual(initial_revision.revision_number, 1)
+        self.assertEqual(
+            initial_revision.body,
+            "Original article content.",
+        )
+
+        article = submit_article_for_review(
+            article=article,
+            actor=self.author_user,
+        )
+
+        self.assertEqual(article.status, Article.Status.IN_REVIEW)
+        self.assertEqual(article.current_review_round, 2)
+
+        # The original editorial decision remains unchanged.
+        review.refresh_from_db()
+        self.assertEqual(
+            review.decision,
+            ArticleReview.Decision.REJECTED,
+        )
+        self.assertEqual(review.review_round, 1)
+
+        # The original assignment remains part of the historical record.
+        self.assertTrue(
+            ArticleReviewAssignment.objects.filter(
+                pk=assignment.pk,
+                review_round=1,
+            ).exists()
+        )
+
+        # The editor's recovery action remains recorded.
+        self.assertTrue(
+            ArticleWorkflowEvent.objects.filter(
+                pk=event.pk,
+                article=article,
+                review_round=1,
+            ).exists()
+        )
+
+        self.assertEqual(article.revisions.count(), 2)
+
+
+class PublicArticleAuthorVisibilityTests(TestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.public_user = User.objects.create_user(
+            username="publicauthor",
+            email="publicauthor@example.com",
+            password="test-password",
+        )
+
+        cls.private_user = User.objects.create_user(
+            username="privateauthor",
+            email="privateauthor@example.com",
+            password="test-password",
+        )
+
+        cls.public_profile = Profile.objects.create(
+            user=cls.public_user,
+            display_name="Public Contributor",
+            is_public=True,
+        )
+
+        cls.private_profile = Profile.objects.create(
+            user=cls.private_user,
+            display_name="Private Contributor",
+            is_public=False,
+        )
+
+        cls.division = EditorialDivision.objects.get(
+            slug="engineering-technology",
+        )
+
+        cls.category = Category.objects.create(
+            division=cls.division,
+            name="Author Visibility",
+            slug="author-visibility",
+        )
+
+        cls.public_article = cls.create_published_article(
+            author=cls.public_profile,
+            publisher=cls.public_user,
+            title="Public Author Article",
+            slug="public-author-article",
+        )
+
+        cls.private_article = cls.create_published_article(
+            author=cls.private_profile,
+            publisher=cls.public_user,
+            title="Private Author Article",
+            slug="private-author-article",
+        )
+
+    @classmethod
+    def create_published_article(
+        cls,
+        *,
+        author,
+        publisher,
+        title,
+        slug,
+    ):
+        return Article.objects.create(
+            author=author,
+            division=cls.division,
+            category=cls.category,
+            title=title,
+            slug=slug,
+            summary="Author visibility test.",
+            body="Test publication content.",
+            status=Article.Status.PUBLISHED,
+            published_at=timezone.now() - timedelta(days=1),
+            published_by=publisher,
+        )
+
+    def test_public_author_links_to_contributor_profile_on_article_detail(self):
+        response = self.client.get(
+            reverse(
+                "publishing:article-detail",
+                kwargs={"slug": self.public_article.slug},
+            )
+        )
+
+        profile_url = reverse(
+            "profiles:public_detail",
+            kwargs={"username": self.public_user.username},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Public Contributor")
+        self.assertContains(response, f'href="{profile_url}"')
+
+    def test_private_author_is_not_linked_on_article_detail(self):
+        response = self.client.get(
+            reverse(
+                "publishing:article-detail",
+                kwargs={"slug": self.private_article.slug},
+            )
+        )
+
+        profile_url = reverse(
+            "profiles:public_detail",
+            kwargs={"username": self.private_user.username},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Private Contributor")
+        self.assertNotContains(response, f'href="{profile_url}"')
+
+    def test_private_author_published_article_remains_accessible(self):
+        response = self.client.get(
+            reverse(
+                "publishing:article-detail",
+                kwargs={"slug": self.private_article.slug},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Private Author Article")
+
+    def test_article_list_links_only_public_contributors(self):
+        response = self.client.get(reverse("publishing:article-list"))
+
+        public_profile_url = reverse(
+            "profiles:public_detail",
+            kwargs={"username": self.public_user.username},
+        )
+
+        private_profile_url = reverse(
+            "profiles:public_detail",
+            kwargs={"username": self.private_user.username},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Public Contributor")
+        self.assertContains(
+            response,
+            f'href="{public_profile_url}"',
+        )
+        self.assertContains(response, "Private Contributor")
+        self.assertNotContains(
+            response,
+            f'href="{private_profile_url}"',
         )

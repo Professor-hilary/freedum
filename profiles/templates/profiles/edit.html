@@ -1,0 +1,142 @@
+{% extends "main.html" %}
+
+{% block content %}
+
+<style>
+    .profile-edit-container {
+        width: 100%;
+        max-width: 760px;
+        margin: 40px auto;
+        padding: 0 16px;
+    }
+
+    .profile-edit-card {
+        padding: 28px;
+        border: 1px solid var(--card-border-color);
+        border-radius: 12px;
+        background: var(--bg-color);
+    }
+
+    .profile-edit-card .form-control {
+        width: 100%;
+        color: var(--text-color);
+        background: transparent;
+        border: 1px solid var(--card-border-color);
+        border-radius: 6px;
+    }
+
+    .profile-edit-card .form-control:focus {
+        background: transparent;
+        color: var(--text-color);
+    }
+
+    .profile-edit-card .form-label {
+        margin-bottom: 8px;
+        font-weight: 600;
+    }
+
+    .profile-edit-card .field-help {
+        display: block;
+        margin-top: 6px;
+        opacity: 0.75;
+        font-size: 0.9rem;
+    }
+
+    .profile-edit-card .form-check {
+        padding: 14px;
+        border: 1px solid var(--card-border-color);
+        border-radius: 8px;
+    }
+
+    @media (max-width: 576px) {
+        .profile-edit-card {
+            padding: 18px;
+        }
+    }
+</style>
+
+<div class="profile-edit-container">
+
+    <div class="mb-4">
+        <h3>Contributor Profile</h3>
+        <p class="text-muted">
+            Manage your public identity and professional information on Freedum.
+        </p>
+    </div>
+
+    <div class="profile-edit-card">
+
+        <form method="POST">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="alert alert-danger">
+                    {{ form.non_field_errors }}
+                </div>
+            {% endif %}
+
+            {% for field in form %}
+
+                {% if field.name == "is_public" %}
+
+                    <div class="form-check my-4">
+                        {{ field }}
+                        <label class="form-check-label" for="{{ field.id_for_label }}">
+                            {{ field.label }}
+                        </label>
+
+                        {% if field.help_text %}
+                            <small class="field-help">
+                                {{ field.help_text }}
+                            </small>
+                        {% endif %}
+
+                        {% for error in field.errors %}
+                            <small class="text-danger d-block">{{ error }}</small>
+                        {% endfor %}
+                    </div>
+
+                {% else %}
+
+                    <div class="mb-4">
+                        <label class="form-label" for="{{ field.id_for_label }}">
+                            {{ field.label }}
+                        </label>
+
+                        {{ field }}
+
+                        {% if field.help_text %}
+                            <small class="field-help">{{ field.help_text }}</small>
+                        {% endif %}
+
+                        {% for error in field.errors %}
+                            <small class="text-danger d-block">{{ error }}</small>
+                        {% endfor %}
+                    </div>
+
+                {% endif %}
+
+            {% endfor %}
+
+            <div class="d-flex flex-wrap gap-3 align-items-center mt-4">
+                <button type="submit" class="btn btn-primary btn--main px-4">
+                    Save Profile
+                </button>
+
+                {% if profile.is_public %}
+                    <a
+                        href="{% url 'profiles:public_detail' request.user.username %}"
+                        class="btn btn-outline-secondary"
+                    >
+                        View Public Profile
+                    </a>
+                {% endif %}
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+{% endblock content %}

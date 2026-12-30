@@ -338,9 +338,9 @@ class PasswordRecoveryTests(TestCase):
             },
         )
 
-        future = timezone.now() + timedelta(
-            seconds=settings.PASSWORD_RESET_TIMEOUT + 10
-        )
+        future = (
+            timezone.now() + timedelta(seconds=settings.PASSWORD_RESET_TIMEOUT + 10)
+        ).replace(tzinfo=None)
 
         with patch.object(
             default_token_generator,

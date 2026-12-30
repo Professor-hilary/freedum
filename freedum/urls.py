@@ -14,6 +14,7 @@ urlpatterns = [
         include("publishing.workspace_urls"),
     ),
     path("", views.public_home, name="home"),
+    path("", include("profiles.urls")),
     path("", include("base.urls")),
     path("api/", include("base.api.urls")),
     path("publications/", include("publishing.urls")),

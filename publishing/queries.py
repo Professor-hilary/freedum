@@ -111,6 +111,14 @@ EDITORIAL_QUEUE_STATUSES = (
     Article.Status.IN_REVIEW,
     Article.Status.REVISION_REQUESTED,
     Article.Status.APPROVED,
+    Article.Status.REJECTED,
+    Article.Status.PUBLISHED,
+)
+
+REVIEWER_QUEUE_STATUSES = (
+    Article.Status.IN_REVIEW,
+    Article.Status.REVISION_REQUESTED,
+    Article.Status.APPROVED,
     Article.Status.PUBLISHED,
 )
 
@@ -120,6 +128,7 @@ def editorial_articles(*, actor):
         return Article.objects.none()
 
     profile = Profile.objects.filter(user=actor).first()
+
     if profile is None:
         return Article.objects.none()
 
@@ -132,7 +141,7 @@ def editorial_articles(*, actor):
 
     assigned_articles = ArticleReviewAssignment.objects.filter(
         reviewer=profile,
-        article__status__in=EDITORIAL_QUEUE_STATUSES,
+        article__status__in=REVIEWER_QUEUE_STATUSES,
         review_round=F("article__current_review_round"),
     ).values_list("article_id", flat=True)
 

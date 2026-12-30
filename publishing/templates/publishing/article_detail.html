@@ -250,7 +250,14 @@
 
                 {% if article.author.display_name %}
                     <span>
-                        By {{ article.author.display_name }}
+                        By
+                        {% if article.author.is_public %}
+                            <a href="{% url 'profiles:public_detail' article.author.user.username %}">
+                                {{ article.author.display_name }}
+                            </a>
+                        {% else %}
+                            {{ article.author.display_name }}
+                        {% endif %}
                     </span>
                 {% endif %}
 

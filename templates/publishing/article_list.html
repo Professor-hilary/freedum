@@ -135,8 +135,14 @@
                         {% endif %}
 
                         <div class="publication-card-footer">
-                            <span>{{ article.author.display_name }}</span>
-
+                            {% if article.author.is_public %}
+                                <a href="{% url 'profiles:public_detail' article.author.user.username %}">
+                                    {{ article.author.display_name }}
+                                </a>
+                            {% else %}
+                                <span>{{ article.author.display_name }}</span>
+                            {% endif %}
+                        
                             <time datetime="{{ article.published_at|date:'c' }}">
                                 {{ article.published_at|date:"M j, Y" }}
                             </time>

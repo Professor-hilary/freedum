@@ -2,7 +2,12 @@ from django.db import IntegrityError, transaction
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from datetime import timedelta
 
+from django.utils import timezone
+
+from publishing.models import Article
+from taxonomy.models import Category, EditorialDivision
 from .models import Profile
 
 
@@ -92,4 +97,300 @@ class ProfileRegistrationTests(TestCase):
         self.assertEqual(
             Profile.objects.filter(user=user).count(),
             1,
+        )
+
+
+class ProfileEditingTests(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="profileowner",
+            email="owner@example.com",
+            password="TestPassword123!",
+        )
+
+        self.profile = Profile.objects.create(
+            user=self.user,
+            display_name="Original Name",
+        )
+
+        self.url = reverse("profiles:edit")
+
+    def test_anonymous_user_cannot_edit_profile(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login/", response.url)
+
+    def test_user_can_edit_own_profile(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            self.url,
+            {
+                "display_name": "Updated Contributor",
+                "headline": "Researcher and Writer",
+                "biography": "A contributor biography.",
+                "location": "Kampala",
+                "website": "https://example.com",
+                "is_public": "on",
+            },
+        )
+
+        self.assertRedirects(response, self.url)
+
+        self.profile.refresh_from_db()
+
+        self.assertEqual(
+            self.profile.display_name,
+            "Updated Contributor",
+        )
+        self.assertEqual(
+            self.profile.headline,
+            "Researcher and Writer",
+        )
+        self.assertEqual(self.profile.location, "Kampala")
+        self.assertEqual(self.profile.website, "https://example.com")
+        self.assertTrue(self.profile.is_public)
+
+    def test_profile_form_does_not_change_account_identity(self):
+        self.client.force_login(self.user)
+
+        original_username = self.user.username
+        original_email = self.user.email
+
+        self.client.post(
+            self.url,
+            {
+                "display_name": "New Display Name",
+                "headline": "",
+                "biography": "",
+                "location": "",
+                "website": "",
+            },
+        )
+
+        self.user.refresh_from_db()
+
+        self.assertEqual(self.user.username, original_username)
+        self.assertEqual(self.user.email, original_email)
+
+    def test_missing_legacy_profile_is_created_for_owner(self):
+        self.profile.delete()
+        self.client.force_login(self.user)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+
+        profile = Profile.objects.get(user=self.user)
+
+        self.user.refresh_from_db()
+
+        self.assertEqual(
+            profile.display_name,
+            self.user.name or self.user.get_username(),
+        )
+        self.assertFalse(profile.is_public)
+
+
+class PublicContributorViewTests(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="publicwriter",
+            email="writer@example.com",
+            password="TestPassword123!",
+        )
+
+        self.profile = Profile.objects.create(
+            user=self.user,
+            display_name="Public Writer",
+            headline="Independent Researcher",
+            biography="A public contributor biography.",
+            location="Uganda",
+            is_public=True,
+        )
+
+        self.url = reverse(
+            "profiles:public_detail",
+            kwargs={"username": self.user.username},
+        )
+
+    def test_public_profile_is_accessible(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Public Writer")
+        self.assertContains(response, "Independent Researcher")
+        self.assertContains(response, "A public contributor biography.")
+
+    def test_private_profile_returns_404(self):
+        self.profile.is_public = False
+        self.profile.save()
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_unknown_contributor_returns_404(self):
+        response = self.client.get(
+            reverse(
+                "profiles:public_detail",
+                kwargs={"username": "unknown-contributor"},
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_public_profile_does_not_expose_account_email(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, self.user.email)
+
+    def test_public_profile_does_not_expose_private_account_bio(self):
+        self.user.bio = "This is private legacy account information."
+        self.user.save()
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(
+            response,
+            "This is private legacy account information.",
+        )
+
+
+class PublicContributorPublicationHistoryTests(TestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(
+            username="historywriter",
+            email="history@example.com",
+            password="TestPassword123!",
+        )
+
+        cls.profile = Profile.objects.create(
+            user=cls.user,
+            display_name="History Writer",
+            is_public=True,
+        )
+
+        cls.division = EditorialDivision.objects.get(
+            slug="engineering-technology",
+        )
+
+        cls.category = Category.objects.create(
+            division=cls.division,
+            name="Contributor History",
+            slug="contributor-history",
+        )
+
+    def create_article(
+        self,
+        *,
+        title,
+        slug,
+        status=Article.Status.PUBLISHED,
+        published_at=None,
+    ):
+        if status == Article.Status.PUBLISHED and published_at is None:
+            published_at = timezone.now() - timedelta(days=1)
+
+        return Article.objects.create(
+            author=self.profile,
+            division=self.division,
+            category=self.category,
+            title=title,
+            slug=slug,
+            summary="Contributor history test article.",
+            body="Test article content.",
+            status=status,
+            published_at=published_at,
+            published_by=(
+                self.user
+                if status == Article.Status.PUBLISHED
+                else None
+            ),
+        )
+
+    def test_public_profile_lists_published_articles(self):
+        article = self.create_article(
+            title="Published Contribution",
+            slug="published-contribution",
+        )
+
+        response = self.client.get(
+            reverse(
+                "profiles:public_detail",
+                kwargs={"username": self.user.username},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, article.title)
+
+    def test_public_profile_does_not_list_draft_articles(self):
+        self.create_article(
+            title="Private Draft Contribution",
+            slug="private-draft-contribution",
+            status=Article.Status.DRAFT,
+        )
+
+        response = self.client.get(
+            reverse(
+                "profiles:public_detail",
+                kwargs={"username": self.user.username},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Private Draft Contribution")
+
+    def test_public_profile_does_not_list_future_publications(self):
+        self.create_article(
+            title="Future Contribution",
+            slug="future-contribution",
+            published_at=timezone.now() + timedelta(days=2),
+        )
+
+        response = self.client.get(
+            reverse(
+                "profiles:public_detail",
+                kwargs={"username": self.user.username},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Future Contribution")
+
+    def test_publication_history_is_ordered_newest_first(self):
+        older = self.create_article(
+            title="Older Contribution",
+            slug="older-contribution",
+            published_at=timezone.now() - timedelta(days=10),
+        )
+
+        newer = self.create_article(
+            title="Newer Contribution",
+            slug="newer-contribution",
+            published_at=timezone.now() - timedelta(days=2),
+        )
+
+        response = self.client.get(
+            reverse(
+                "profiles:public_detail",
+                kwargs={"username": self.user.username},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        articles = list(response.context["articles"])
+
+        self.assertEqual(
+            [article.pk for article in articles],
+            [newer.pk, older.pk],
         )

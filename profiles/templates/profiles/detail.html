@@ -1,0 +1,128 @@
+{% extends "main.html" %}
+
+{% block content %}
+
+<style>
+    .contributor-page {
+        max-width: 1050px;
+        margin: 45px auto;
+        padding: 0 18px;
+    }
+
+    .contributor-header {
+        padding: 30px;
+        border: 1px solid var(--card-border-color);
+        border-radius: 12px;
+        margin-bottom: 35px;
+    }
+
+    .contributor-header h1 {
+        margin-bottom: 8px;
+    }
+
+    .contributor-headline {
+        opacity: 0.8;
+        font-size: 1.1rem;
+    }
+
+    .contributor-biography {
+        margin-top: 24px;
+        white-space: pre-line;
+        line-height: 1.7;
+    }
+
+    .contributor-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px;
+        margin-top: 18px;
+        opacity: 0.8;
+    }
+
+    .contributor-article {
+        padding: 22px 0;
+        border-bottom: 1px solid var(--card-border-color);
+    }
+
+    .contributor-article h4 {
+        margin-bottom: 8px;
+    }
+</style>
+
+<div class="contributor-page">
+
+    <section class="contributor-header">
+
+        <h1>{{ profile.display_name }}</h1>
+
+        {% if profile.headline %}
+            <p class="contributor-headline">
+                {{ profile.headline }}
+            </p>
+        {% endif %}
+
+        <div class="contributor-meta">
+
+            {% if profile.location %}
+                <span>{{ profile.location }}</span>
+            {% endif %}
+
+            {% if profile.website %}
+                <a
+                    href="{{ profile.website }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    Website
+                </a>
+            {% endif %}
+
+        </div>
+
+        {% if profile.biography %}
+            <div class="contributor-biography">
+                {{ profile.biography }}
+            </div>
+        {% endif %}
+
+    </section>
+
+    <section>
+
+        <h3>Published Contributions</h3>
+
+        {% for article in articles %}
+
+            <article class="contributor-article">
+
+                <h4>
+                    <a href="/publications/{{ article.slug }}/">
+                        {{ article.title }}
+                    </a>
+                </h4>
+
+                {% if article.summary %}
+                    <p>{{ article.summary }}</p>
+                {% endif %}
+
+                <small class="text-muted">
+                    {{ article.division.name }}
+                    · {{ article.category.name }}
+                    · Published {{ article.published_at|date:"M d, Y" }}
+                </small>
+
+            </article>
+
+        {% empty %}
+
+            <p class="text-muted mt-4">
+                No published contributions yet.
+            </p>
+
+        {% endfor %}
+
+    </section>
+
+</div>
+
+{% endblock content %}

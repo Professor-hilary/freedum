@@ -40,7 +40,16 @@
 
                 <div class="article-author">
                     <span class="article-author-label">Written by</span>
-                    <strong>{{ article.author.display_name }}</strong>
+                
+                    {% if article.author.is_public %}
+                        <strong>
+                            <a href="{% url 'profiles:public_detail' article.author.user.username %}">
+                                {{ article.author.display_name }}
+                            </a>
+                        </strong>
+                    {% else %}
+                        <strong>{{ article.author.display_name }}</strong>
+                    {% endif %}
                 </div>
 
                 {% if article.organization %}

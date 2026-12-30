@@ -215,6 +215,56 @@ class ArticleReview(models.Model):
         return f"{self.article.title} u2014 " f"{self.get_decision_display()}"
 
 
+class ArticleWorkflowEvent(models.Model):
+    class EventType(models.TextChoices):
+        RETURNED_FOR_REVISION = (
+            "returned_for_revision",
+            "Returned for Revision",
+        )
+
+    article = models.ForeignKey(
+        Article,
+        on_delete=models.CASCADE,
+        related_name="workflow_events",
+    )
+
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="article_workflow_events",
+    )
+
+    event_type = models.CharField(
+        max_length=32,
+        choices=EventType.choices,
+    )
+
+    from_status = models.CharField(max_length=24)
+    to_status = models.CharField(max_length=24)
+
+    review_round = models.PositiveIntegerField()
+
+    note = models.TextField(blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+        indexes = [
+            models.Index(
+                fields=["article", "created_at"],
+                name="pub_workflow_article_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.article.title} — "
+            f"{self.get_event_type_display()}"
+        )
+
+
 class ArticleReviewAssignment(models.Model):
     article = models.ForeignKey(
         Article,

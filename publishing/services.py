@@ -14,6 +14,7 @@ from .models import (
     ArticleRevision,
     ArticleReview,
     ArticleReviewAssignment,
+    ArticleWorkflowEvent,
     EditorialAssignment,
 )
 
@@ -399,6 +400,66 @@ def submit_article_review(*, article, decision, feedback="", actor):
         )
 
     return review
+
+
+@transaction.atomic
+def return_rejected_article_for_revision(*, article, actor, note):
+    """
+    Return a rejected article to its author for revision.
+
+    The original rejection, reviewer assignment and feedback remain
+    immutable historical records.
+    """
+
+    _require_authenticated_actor(actor)
+
+    if not isinstance(article, Article):
+        raise ValidationError("A valid article is required.")
+
+    note = (note or "").strip()
+
+    if len(note) < 5:
+        raise ValidationError(
+            "A meaningful explanation is required when returning an article."
+        )
+
+    try:
+        locked_article = (
+            Article.objects.select_for_update(of=("self",))
+            .select_related("author", "division")
+            .get(pk=article.pk)
+        )
+    except Article.DoesNotExist:
+        raise ValidationError("The article does not exist.")
+
+    if locked_article.status != Article.Status.REJECTED:
+        raise ValidationError("Only rejected articles can be returned for revision.")
+
+    division = EditorialDivision.objects.select_for_update().get(
+        pk=locked_article.division_id,
+    )
+
+    if not division.is_active:
+        raise ValidationError(
+            "Articles in inactive divisions cannot be returned for revision."
+        )
+
+    _require_division_editor(actor, division)
+
+    event = ArticleWorkflowEvent.objects.create(
+        article=locked_article,
+        actor=actor,
+        event_type=ArticleWorkflowEvent.EventType.RETURNED_FOR_REVISION,
+        from_status=Article.Status.REJECTED,
+        to_status=Article.Status.REVISION_REQUESTED,
+        review_round=locked_article.current_review_round,
+        note=note,
+    )
+
+    locked_article.status = Article.Status.REVISION_REQUESTED
+    locked_article.save(update_fields=["status", "updated_at"])
+
+    return locked_article, event
 
 
 @transaction.atomic

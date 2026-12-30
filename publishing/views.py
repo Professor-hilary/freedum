@@ -16,13 +16,16 @@ from taxonomy.models import Category, EditorialDivision
 from .forms import (
     ArticleCreateForm,
     ArticleReviewForm,
+    ArticleReturnForRevisionForm,
     EditorialAssignmentForm,
     ReviewerAssignmentForm,
 )
+
 from .models import (
     Article,
     ArticleReview,
     ArticleReviewAssignment,
+    ArticleWorkflowEvent,
     EditorialAssignment,
 )
 
@@ -34,6 +37,7 @@ from .services import (
     save_article,
     submit_article_for_review,
     submit_article_review,
+    return_rejected_article_for_revision,
     revoke_editorial_assignment,
 )
 
@@ -354,6 +358,10 @@ def editorial_desk(request):
             "label": "Published",
             "count": queryset.filter(status=Article.Status.PUBLISHED).count(),
         },
+        {
+            "label": "Rejected",
+            "count": queryset.filter(status=Article.Status.REJECTED).count(),
+        },
     ]
 
     paginator = Paginator(queryset, 15)
@@ -384,6 +392,7 @@ def editorial_article(request, article_id):
         division=article.division,
         role=EditorialAssignment.Role.DIVISION_EDITOR,
         revoked_at__isnull=True,
+        division__is_active=True,
     ).exists()
 
     current_assignment = (
@@ -413,6 +422,10 @@ def editorial_article(request, article_id):
 
     review_form = ArticleReviewForm(
         request.POST if action == "submit_review" else None,
+    )
+
+    return_form = ArticleReturnForRevisionForm(
+        request.POST if action == "return_for_revision" else None,
     )
 
     if request.method == "POST":
@@ -512,6 +525,53 @@ def editorial_article(request, article_id):
                         article_id=article.pk,
                     )
 
+        elif action == "return_for_revision":
+            if not is_division_editor:
+                messages.error(
+                    request,
+                    "Only a Division Editor for this division may return "
+                    "a rejected article for revision.",
+                )
+                return redirect(
+                    "publishing_workspace:editorial-article",
+                    article_id=article.pk,
+                )
+
+            if article.status != Article.Status.REJECTED:
+                messages.error(
+                    request,
+                    "Only rejected articles can be returned for revision.",
+                )
+                return redirect(
+                    "publishing_workspace:editorial-article",
+                    article_id=article.pk,
+                )
+
+            if return_form.is_valid():
+                try:
+                    return_rejected_article_for_revision(
+                        article=article,
+                        actor=request.user,
+                        note=return_form.cleaned_data["note"],
+                    )
+                except ValidationError as exc:
+                    return_form.add_error(None, exc)
+                except IntegrityError:
+                    return_form.add_error(
+                        None,
+                        "The article could not be returned because of a data conflict.",
+                    )
+                else:
+                    messages.success(
+                        request,
+                        "The rejected article has been returned to its author "
+                        "for revision. Its original review decision remains on record.",
+                    )
+                    return redirect(
+                        "publishing_workspace:editorial-article",
+                        article_id=article.pk,
+                    )
+
         elif action == "publish":
             if not is_division_editor:
                 messages.error(
@@ -578,6 +638,21 @@ def editorial_article(request, article_id):
             "can_publish": can_publish,
             "assignment_form": assignment_form,
             "review_form": review_form,
+            "return_form": return_form,
+            "can_return_for_revision": (
+                is_division_editor and article.status == Article.Status.REJECTED
+            ),
+            "revisions": article.revisions.select_related(
+                "created_by",
+                "created_by__user",
+                "division",
+                "category",
+            )
+            .prefetch_related("tags")
+            .all(),
+            "workflow_events": article.workflow_events.select_related(
+                "actor",
+            ).all(),
         },
     )
 

@@ -186,58 +186,86 @@ class ArticleReviewForm(forms.Form):
         return cleaned_data
 
 
+class ArticleReturnForRevisionForm(forms.Form):
+    note = forms.CharField(
+        label="Reason for returning the article",
+        min_length=5,
+        max_length=2000,
+        widget=forms.Textarea(
+            attrs={
+                "class": "writer-input",
+                "rows": 5,
+                "placeholder": (
+                    "Explain why the article is being returned "
+                    "and what the author should address."
+                ),
+            }
+        ),
+    )
+
+
 class EditorialAssignmentForm(forms.Form):
     division = forms.ModelChoiceField(
         queryset=EditorialDivision.objects.none(),
         widget=forms.Select(attrs={"class": "writer-input writer-select"}),
     )
+
     profile = forms.ModelChoiceField(
         queryset=Profile.objects.none(),
         label="Contributor",
         widget=forms.Select(attrs={"class": "writer-input writer-select"}),
     )
+
     role = forms.ChoiceField(
-        choices=EditorialAssignment.Role.choices,
+        choices=(),
         widget=forms.Select(attrs={"class": "writer-input writer-select"}),
     )
 
     def __init__(self, *args, actor, **kwargs):
-            super().__init__(*args, **kwargs)
-        
-            is_governance_administrator = has_active_governance_role(
-                actor,
-                GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
+        super().__init__(*args, **kwargs)
+
+        self.actor = actor
+
+        self.is_governance_administrator = has_active_governance_role(
+            actor,
+            GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
+        )
+
+        if self.is_governance_administrator:
+            self.fields["division"].queryset = (
+                EditorialDivision.objects.filter(is_active=True)
             )
-        
-            if is_governance_administrator:
-                self.fields["division"].queryset = (
-                    EditorialDivision.objects.filter(is_active=True)
+
+            self.fields["role"].choices = [
+                (
+                    EditorialAssignment.Role.DIVISION_EDITOR,
+                    EditorialAssignment.Role.DIVISION_EDITOR.label,
                 )
-                self.fields["role"].choices = EditorialAssignment.Role.choices
-        
-            else:
-                editor_divisions = EditorialAssignment.objects.filter(
-                    profile__user=actor,
-                    role=EditorialAssignment.Role.DIVISION_EDITOR,
-                    revoked_at__isnull=True,
-                    division__is_active=True,
-                ).values_list("division_id", flat=True)
-        
-                self.fields["division"].queryset = EditorialDivision.objects.filter(
-                    pk__in=editor_divisions,
-                    is_active=True,
-                )
-        
-                self.fields["role"].choices = [
-                    (
-                        EditorialAssignment.Role.REVIEWER,
-                        EditorialAssignment.Role.REVIEWER.label,
-                    )
-                ]
-        
-            self.fields["profile"].queryset = (
-                Profile.objects.filter(user__is_active=True)
-                .exclude(user=actor)
-                .select_related("user")
-                .order_by("display_name")
+            ]
+
+        else:
+            editor_divisions = EditorialAssignment.objects.filter(
+                profile__user=actor,
+                role=EditorialAssignment.Role.DIVISION_EDITOR,
+                revoked_at__isnull=True,
+                division__is_active=True,
+            ).values_list("division_id", flat=True)
+
+            self.fields["division"].queryset = EditorialDivision.objects.filter(
+                pk__in=editor_divisions,
+                is_active=True,
             )
+
+            self.fields["role"].choices = [
+                (
+                    EditorialAssignment.Role.REVIEWER,
+                    EditorialAssignment.Role.REVIEWER.label,
+                )
+            ]
+
+        self.fields["profile"].queryset = (
+            Profile.objects.filter(user__is_active=True)
+            .exclude(user=actor)
+            .select_related("user")
+            .order_by("display_name")
+        )

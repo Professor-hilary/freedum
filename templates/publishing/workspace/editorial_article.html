@@ -74,6 +74,39 @@ Editorial review workspace for this Freedum article.
         {% endif %}
     </section>
 
+    {% if can_return_for_revision %}
+        <section class="workspace-articles">
+            <h2>Return article for revision</h2>
+
+            <p>
+                The original rejection will remain in the review history.
+                Returning the article makes it available to its author
+                for editing and resubmission.
+            </p>
+
+            <form method="post">
+                {% csrf_token %}
+                <input
+                    type="hidden"
+                    name="action"
+                    value="return_for_revision"
+                >
+
+                {{ return_form.non_field_errors }}
+
+                <p>
+                    {{ return_form.note.label_tag }}
+                    {{ return_form.note }}
+                    {{ return_form.note.errors }}
+                </p>
+
+                <button class="workspace-button" type="submit">
+                    Return to author for revision
+                </button>
+            </form>
+        </section>
+    {% endif %}
+
     {% if can_assign_reviewer %}
         <section class="workspace-articles">
             <h2>Assign a reviewer</h2>
@@ -179,6 +212,99 @@ Editorial review workspace for this Freedum article.
             </div>
         {% else %}
             <p>No review decisions have been recorded yet.</p>
+        {% endif %}
+    </section>
+
+    <section class="workspace-articles">
+        <h2>Revision history</h2>
+
+        {% if revisions %}
+            <div class="workspace-article-list">
+                {% for revision in revisions %}
+                    <article class="workspace-article">
+                        <div class="workspace-article-main">
+                            <h3>Revision {{ revision.revision_number }}</h3>
+
+                            <p>
+                                <strong>Title:</strong> {{ revision.title }}
+                            </p>
+
+                            <p>
+                                <strong>Created by:</strong>
+                                {{ revision.created_by.display_name }}
+                            </p>
+
+                            <p>
+                                <strong>Created:</strong>
+                                {{ revision.created_at|date:"M j, Y H:i" }}
+                            </p>
+
+                            {% if revision.change_summary %}
+                                <p>
+                                    <strong>Change summary:</strong>
+                                    {{ revision.change_summary }}
+                                </p>
+                            {% endif %}
+
+                            {% if revision.summary %}
+                                <p>{{ revision.summary }}</p>
+                            {% endif %}
+
+                            <details>
+                                <summary>View this revision's content</summary>
+                                <div class="editorial-article-content">
+                                    {{ revision.body|linebreaks }}
+                                </div>
+                            </details>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p>No revision history is available.</p>
+        {% endif %}
+    </section>
+
+    <section class="workspace-articles">
+        <h2>Editorial workflow history</h2>
+
+        {% if workflow_events %}
+            <div class="workspace-article-list">
+                {% for event in workflow_events %}
+                    <article class="workspace-article">
+                        <div class="workspace-article-main">
+                            <h3>{{ event.get_event_type_display }}</h3>
+
+                            <p>
+                                <strong>Action by:</strong>
+                                {{ event.actor.get_full_name|default:event.actor.username }}
+                            </p>
+
+                            <p>
+                                <strong>Review round:</strong>
+                                {{ event.review_round }}
+                            </p>
+
+                            <p>
+                                <strong>Status transition:</strong>
+                                {{ event.from_status }} → {{ event.to_status }}
+                            </p>
+
+                            {% if event.note %}
+                                <p>{{ event.note|linebreaks }}</p>
+                            {% endif %}
+
+                            <p>
+                                <small>
+                                    {{ event.created_at|date:"M j, Y H:i" }}
+                                </small>
+                            </p>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p>No additional editorial workflow events have been recorded.</p>
         {% endif %}
     </section>
 </section>
