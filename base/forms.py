@@ -15,10 +15,10 @@ class RoomForm(ModelForm):
         exclude = ["host", "participants"]
 
 
-class UserForm(ModelForm):
-    class Meta:
-        model = User
-        fields = ["avatar", "name", "username", "email", "bio"]
+# class UserForm(ModelForm):
+#     class Meta:
+#         model = User
+#         fields = ["avatar", "name", "username", "email", "bio"]
 
 
 class LoginForm(forms.Form):

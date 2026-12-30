@@ -470,19 +470,9 @@ Your personal Freedum workspace for identity, publishing, organizations and comm
                 <p class="mf-eyebrow">ACCOUNT</p>
                 <h2 id="account-heading">Account settings</h2>
 
-                <nav class="mf-account-links"
-                     aria-label="Account settings">
-
-                    <a href="{% url 'profiles:edit' %}">
-                        Contributor profile
-                    </a>
-
-                    <a href="{% url 'update-user' %}">
-                        Account information
-                    </a>
-
-                    <a href="{% url 'publishing_workspace:dashboard' %}">
-                        Publishing workspace
+                <nav class="mf-account-links" aria-label="Account settings">
+                    <a href="{% url 'profiles:settings' %}">
+                        Account settings
                     </a>
                 </nav>
             </section>

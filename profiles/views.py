@@ -1,9 +1,11 @@
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
+from django.contrib import messages
+from django.db import transaction
 
 from publishing.queries import public_articles
 
-from .forms import ProfileForm
+from .forms import ProfileForm, AccountSettingsForm
 from .models import Profile
 
 
@@ -68,3 +70,77 @@ def public_contributor_detail(request, username):
             "articles": articles,
         },
     )
+
+
+@login_required
+def account_settings(request):
+    profile = _get_or_create_profile(request.user)
+
+    profile_form = ProfileForm(instance=profile)
+    account_form = AccountSettingsForm(instance=request.user)
+
+    if request.method == "POST":
+
+        # Contributor profile.
+        if "save_profile" in request.POST:
+
+            profile_form = ProfileForm(
+                request.POST,
+                instance=profile,
+            )
+
+            if profile_form.is_valid():
+                with transaction.atomic():
+                    profile = profile_form.save()
+
+                    # Keep the legacy community identity fields
+                    # synchronized with the canonical contributor profile.
+                    user = request.user
+                    user.name = profile.display_name[:50]
+                    user.bio = profile.biography[:250]
+
+                    user.save(update_fields=["name", "bio"])
+
+                messages.success(
+                    request,
+                    "Your contributor profile has been updated.",
+                )
+
+                return redirect("profiles:settings")
+
+        # Account information.
+        elif "save_account" in request.POST:
+
+            account_form = AccountSettingsForm(
+                request.POST,
+                request.FILES,
+                instance=request.user,
+            )
+
+            if account_form.is_valid():
+                account_form.save()
+
+                messages.success(
+                    request,
+                    "Your account information has been updated.",
+                )
+
+                return redirect("profiles:settings")
+
+    return render(
+        request,
+        "profiles/settings.html",
+        {
+            "profile": profile,
+            "profile_form": profile_form,
+            "account_form": account_form,
+        },
+    )
+
+
+@login_required
+def edit_profile(request):
+    """
+    Compatibility redirect for the retired profile editor.
+    """
+    return redirect("profiles:settings")

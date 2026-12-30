@@ -1,0 +1,201 @@
+
+{% extends "public/base.html" %}
+{% load static %}
+
+{% block title %}Account Settings — Freedum{% endblock %}
+
+{% block meta_description %}
+Manage your Freedum contributor profile and account information.
+{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/account-settings.css' %}">
+{% endblock %}
+
+{% block content %}
+
+<div class="account-settings">
+
+    <header class="settings-header">
+        <p class="settings-eyebrow">YOUR ACCOUNT</p>
+        <h1>Settings</h1>
+        <p>
+            Manage your contributor identity and account information
+            from one place.
+        </p>
+    </header>
+
+    {% if messages %}
+        <div class="settings-messages">
+            {% for message in messages %}
+                <div class="settings-message">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <!-- Contributor profile -->
+
+    <section class="settings-section">
+
+        <div class="settings-section-heading">
+            <div>
+                <p class="settings-eyebrow">PUBLIC IDENTITY</p>
+                <h2>Contributor profile</h2>
+                <p>
+                    Information associated with your contributions
+                    and public profile.
+                </p>
+            </div>
+        </div>
+
+        <form method="POST" class="settings-form">
+            {% csrf_token %}
+
+            {% if profile_form.non_field_errors %}
+                <div class="settings-errors">
+                    {{ profile_form.non_field_errors }}
+                </div>
+            {% endif %}
+
+            {% for field in profile_form %}
+
+                {% if field.name == "is_public" %}
+
+                    <div class="settings-checkbox">
+                        {{ field }}
+
+                        <div>
+                            <label for="{{ field.id_for_label }}">
+                                {{ field.label }}
+                            </label>
+
+                            {% if field.help_text %}
+                                <small>{{ field.help_text }}</small>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                {% else %}
+
+                    <div class="settings-field">
+                        <label for="{{ field.id_for_label }}">
+                            {{ field.label }}
+                        </label>
+
+                        {{ field }}
+
+                        {% if field.help_text %}
+                            <small>{{ field.help_text }}</small>
+                        {% endif %}
+
+                    </div>
+
+                {% endif %}
+
+                {% for error in field.errors %}
+                    <small class="settings-error">{{ error }}</small>
+                {% endfor %}
+
+            {% endfor %}
+
+            <div class="settings-actions">
+                <button
+                    type="submit"
+                    name="save_profile"
+                    value="1"
+                    class="settings-button settings-button-primary"
+                >
+                    Save profile
+                </button>
+
+                {% if profile.is_public %}
+                    <a
+                        href="{% url 'profiles:public_detail' request.user.username %}"
+                        class="settings-button settings-button-secondary"
+                    >
+                        View public profile
+                    </a>
+                {% endif %}
+            </div>
+
+        </form>
+
+    </section>
+
+    <!-- Account information -->
+
+    <section class="settings-section">
+
+        <div class="settings-section-heading">
+            <div>
+                <p class="settings-eyebrow">ACCOUNT ACCESS</p>
+                <h2>Account information</h2>
+                <p>
+                    Manage your login identity and profile photograph.
+                </p>
+            </div>
+        </div>
+
+        <form
+            method="POST"
+            enctype="multipart/form-data"
+            class="settings-form"
+        >
+            {% csrf_token %}
+
+            {% if account_form.non_field_errors %}
+                <div class="settings-errors">
+                    {{ account_form.non_field_errors }}
+                </div>
+            {% endif %}
+
+            {% for field in account_form %}
+
+                <div class="settings-field">
+
+                    <label for="{{ field.id_for_label }}">
+                        {{ field.label }}
+                    </label>
+
+                    {{ field }}
+
+                    {% if field.help_text %}
+                        <small>{{ field.help_text }}</small>
+                    {% endif %}
+
+                    {% for error in field.errors %}
+                        <small class="settings-error">
+                            {{ error }}
+                        </small>
+                    {% endfor %}
+
+                </div>
+
+            {% endfor %}
+
+            <div class="settings-actions">
+                <button
+                    type="submit"
+                    name="save_account"
+                    value="1"
+                    class="settings-button settings-button-primary"
+                >
+                    Save account information
+                </button>
+            </div>
+
+        </form>
+
+    </section>
+
+    <footer class="settings-footer">
+        <a href="{% url 'workspace' %}">
+            Return to My Freedum
+        </a>
+    </footer>
+
+</div>
+
+{% endblock %}

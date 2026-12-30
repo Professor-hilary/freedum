@@ -15,7 +15,7 @@ from organizations.models import Membership
 from publishing.models import Article, EditorialAssignment
 from publishing.queries import contributor_articles, editorial_articles
 from .models import Room, Topic, Message, User
-from .forms import RoomForm, UserForm, NewUserCreationForm, LoginForm
+from .forms import RoomForm, NewUserCreationForm, LoginForm
 
 
 def _safe_auth_redirect(request):
@@ -324,19 +324,12 @@ def deleteMessage(request, pk):
     return render(request, "base/workspace.html", {"obj": message})
 
 
-@login_required(login_url="/login")
+@login_required(login_url="/login/")
 def updateUser(request):
-    user = request.user
-    form = UserForm(instance=user)
-
-    if request.method == "POST":
-        form = UserForm(request.POST, request.FILES, instance=user)
-
-        if form.is_valid():
-            form.save()
-            return redirect("user-profile", pk=user.id)
-
-    return render(request, "base/update_user.html", {"form": form})
+    """
+    Compatibility redirect for the retired account editor.
+    """
+    return redirect("profiles:settings")
 
 
 def topicsPage(request):

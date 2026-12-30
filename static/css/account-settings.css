@@ -1,0 +1,226 @@
+
+.account-settings {
+    width: min(900px, 90%);
+    margin: 65px auto 90px;
+}
+
+.settings-header {
+    margin-bottom: 42px;
+}
+
+.settings-header h1 {
+    margin: 10px 0;
+    color: var(--fd-brand);
+    font-family: var(--fd-font-editorial);
+    font-size: clamp(2.5rem, 5vw, 3.7rem);
+    font-weight: 500;
+    letter-spacing: -.04em;
+}
+
+.settings-header > p:last-child,
+.settings-section-heading p:last-child {
+    color: var(--fd-text-muted);
+    line-height: 1.8;
+}
+
+.settings-eyebrow {
+    margin: 0;
+    color: var(--fd-accent);
+    font-size: .76rem;
+    font-weight: 800;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+
+.settings-section {
+    margin-bottom: 28px;
+    padding: clamp(22px, 4vw, 34px);
+    border: 1px solid var(--fd-border);
+    border-radius: 9px;
+    background: var(--fd-surface);
+}
+
+.settings-section-heading {
+    margin-bottom: 28px;
+}
+
+.settings-section-heading h2 {
+    margin: 8px 0;
+    color: var(--fd-brand);
+    font-family: var(--fd-font-editorial);
+    font-size: 1.8rem;
+    font-weight: 500;
+}
+
+.settings-section-heading p:last-child {
+    margin-bottom: 0;
+    font-size: .94rem;
+}
+
+.settings-form {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.settings-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.settings-field label,
+.settings-checkbox label {
+    color: var(--fd-text);
+    font-size: .9rem;
+    font-weight: 700;
+}
+
+.settings-input,
+.settings-field input:not([type="checkbox"]),
+.settings-field textarea,
+.settings-field select {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 13px;
+    border: 1px solid var(--fd-border);
+    border-radius: 5px;
+    background: var(--fd-page);
+    color: var(--fd-text);
+    font: inherit;
+}
+
+.settings-field textarea {
+    min-height: 145px;
+    resize: vertical;
+}
+
+.settings-field input:focus,
+.settings-field textarea:focus,
+.settings-field select:focus {
+    outline: 2px solid var(--fd-accent);
+    outline-offset: 2px;
+}
+
+.settings-field small,
+.settings-checkbox small {
+    color: var(--fd-text-muted);
+    font-size: .83rem;
+    line-height: 1.6;
+}
+
+.settings-checkbox {
+    display: flex;
+    align-items: flex-start;
+    gap: 13px;
+    padding: 17px;
+    border: 1px solid var(--fd-border);
+    border-radius: 6px;
+}
+
+.settings-checkbox input {
+    width: 18px;
+    height: 18px;
+    margin-top: 3px;
+    accent-color: var(--fd-brand);
+}
+
+.settings-checkbox > div {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding-top: 8px;
+}
+
+.settings-button {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 19px;
+    border: 1px solid var(--fd-brand);
+    border-radius: 5px;
+    font: inherit;
+    font-size: .88rem;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.settings-button-primary {
+    background: var(--fd-brand);
+    color: white;
+}
+
+.settings-button-primary:hover {
+    background: var(--fd-brand-strong);
+    color: white;
+}
+
+.settings-button-secondary {
+    background: transparent;
+    color: var(--fd-brand);
+}
+
+.settings-button-secondary:hover {
+    background: var(--fd-surface-muted);
+}
+
+.settings-error,
+.settings-errors {
+    color: #a93232;
+    font-size: .86rem;
+}
+
+.settings-messages {
+    margin-bottom: 24px;
+}
+
+.settings-message {
+    padding: 13px 16px;
+    border: 1px solid var(--fd-border);
+    border-radius: 5px;
+    background: var(--fd-surface);
+    color: var(--fd-text);
+}
+
+.settings-footer {
+    padding-top: 20px;
+}
+
+.settings-footer a {
+    color: var(--fd-brand);
+    font-size: .9rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.settings-footer a:hover {
+    color: var(--fd-accent);
+}
+
+@media (max-width: 520px) {
+    .account-settings {
+        margin-top: 38px;
+    }
+
+    .settings-section {
+        padding: 20px;
+    }
+
+    .settings-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .settings-button {
+        width: 100%;
+    }
+}

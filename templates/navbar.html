@@ -168,10 +168,9 @@
               <ul class="nav-links" style="z-index: 1000">
                 {% if request.user.is_authenticated %}
                   <li>
-                    <a href="{% url 'user-profile' request.user.id %}" class="author">Profile</a>
-                  </li>
-                  <li>
-                    <a href="{% url 'update-user' %}" class="">Settings</a>
+                      <a href="{% url 'profiles:settings' %}">
+                          Settings
+                      </a>
                   </li>
                 {% endif %}
                 <li>

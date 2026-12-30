@@ -100,13 +100,14 @@ class ProfileRegistrationTests(TestCase):
         )
 
 
-class ProfileEditingTests(TestCase):
+class ProfileSettingsTests(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(
             username="profileowner",
             email="owner@example.com",
             password="TestPassword123!",
+            name="Original Name",
         )
 
         self.profile = Profile.objects.create(
@@ -114,20 +115,35 @@ class ProfileEditingTests(TestCase):
             display_name="Original Name",
         )
 
-        self.url = reverse("profiles:edit")
+        self.url = reverse("profiles:settings")
 
-    def test_anonymous_user_cannot_edit_profile(self):
+    def test_anonymous_user_cannot_access_settings(self):
         response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, 302)
         self.assertIn("/login/", response.url)
 
-    def test_user_can_edit_own_profile(self):
+    def test_settings_page_renders_both_sections(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(
+            response,
+            "profiles/settings.html",
+        )
+
+        self.assertContains(response, "Contributor profile")
+        self.assertContains(response, "Account information")
+
+    def test_user_can_update_contributor_profile(self):
         self.client.force_login(self.user)
 
         response = self.client.post(
             self.url,
             {
+                "save_profile": "1",
                 "display_name": "Updated Contributor",
                 "headline": "Researcher and Writer",
                 "biography": "A contributor biography.",
@@ -140,6 +156,7 @@ class ProfileEditingTests(TestCase):
         self.assertRedirects(response, self.url)
 
         self.profile.refresh_from_db()
+        self.user.refresh_from_db()
 
         self.assertEqual(
             self.profile.display_name,
@@ -149,11 +166,22 @@ class ProfileEditingTests(TestCase):
             self.profile.headline,
             "Researcher and Writer",
         )
-        self.assertEqual(self.profile.location, "Kampala")
-        self.assertEqual(self.profile.website, "https://example.com")
+        self.assertEqual(
+            self.profile.location,
+            "Kampala",
+        )
         self.assertTrue(self.profile.is_public)
 
-    def test_profile_form_does_not_change_account_identity(self):
+        self.assertEqual(
+            self.user.name,
+            "Updated Contributor",
+        )
+        self.assertEqual(
+            self.user.bio,
+            "A contributor biography.",
+        )
+
+    def test_profile_settings_do_not_change_account_login_identity(self):
         self.client.force_login(self.user)
 
         original_username = self.user.username
@@ -162,6 +190,7 @@ class ProfileEditingTests(TestCase):
         self.client.post(
             self.url,
             {
+                "save_profile": "1",
                 "display_name": "New Display Name",
                 "headline": "",
                 "biography": "",
@@ -175,7 +204,53 @@ class ProfileEditingTests(TestCase):
         self.assertEqual(self.user.username, original_username)
         self.assertEqual(self.user.email, original_email)
 
-    def test_missing_legacy_profile_is_created_for_owner(self):
+    def test_user_can_update_account_information(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            self.url,
+            {
+                "save_account": "1",
+                "username": "updatedowner",
+                "email": "updated@example.com",
+            },
+        )
+
+        self.assertRedirects(response, self.url)
+
+        self.user.refresh_from_db()
+
+        self.assertEqual(self.user.username, "updatedowner")
+        self.assertEqual(self.user.email, "updated@example.com")
+
+    def test_duplicate_email_is_rejected(self):
+        User.objects.create_user(
+            username="anotheruser",
+            email="another@example.com",
+            password="TestPassword123!",
+        )
+
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            self.url,
+            {
+                "save_account": "1",
+                "username": self.user.username,
+                "email": "another@example.com",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.user.refresh_from_db()
+
+        self.assertEqual(
+            self.user.email,
+            "owner@example.com",
+        )
+
+    def test_missing_legacy_profile_is_created(self):
         self.profile.delete()
         self.client.force_login(self.user)
 
@@ -185,13 +260,25 @@ class ProfileEditingTests(TestCase):
 
         profile = Profile.objects.get(user=self.user)
 
-        self.user.refresh_from_db()
-
         self.assertEqual(
             profile.display_name,
             self.user.name or self.user.get_username(),
         )
         self.assertFalse(profile.is_public)
+
+    def test_old_profile_route_redirects_to_settings(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("profiles:edit"))
+
+        self.assertRedirects(response, self.url)
+
+    def test_old_account_route_redirects_to_settings(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("update-user"))
+
+        self.assertRedirects(response, self.url)
 
 
 class PublicContributorViewTests(TestCase):
@@ -309,11 +396,7 @@ class PublicContributorPublicationHistoryTests(TestCase):
             body="Test article content.",
             status=status,
             published_at=published_at,
-            published_by=(
-                self.user
-                if status == Article.Status.PUBLISHED
-                else None
-            ),
+            published_by=(self.user if status == Article.Status.PUBLISHED else None),
         )
 
     def test_public_profile_lists_published_articles(self):

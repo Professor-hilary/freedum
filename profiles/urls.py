@@ -7,6 +7,11 @@ app_name = "profiles"
 
 urlpatterns = [
     path(
+        "account/settings/",
+        views.account_settings,
+        name="settings",
+    ),
+    path(
         "account/profile/",
         views.edit_profile,
         name="edit",
