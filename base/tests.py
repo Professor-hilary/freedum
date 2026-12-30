@@ -8,6 +8,9 @@ from django.core import mail
 from django.utils import timezone
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
+from base.models import Message, Room, Topic
+from governance.models import GovernanceAssignment
+from organizations.models import Membership, Organization
 from profiles.models import Profile
 from unittest.mock import patch
 import re
@@ -396,3 +399,209 @@ class PasswordRecoveryTests(TestCase):
         self.user.refresh_from_db()
 
         self.assertTrue(self.user.check_password("OriginalPassword123!"))
+
+
+class MyFreedumDashboardTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="dashboarduser",
+            email="dashboard@example.com",
+            password="StrongPassword123!",
+            name="Dashboard Contributor",
+        )
+
+        self.profile = Profile.objects.create(
+            user=self.user,
+            display_name="Dashboard Contributor",
+            headline="Research and engineering",
+            is_public=True,
+        )
+
+        self.other_user = User.objects.create_user(
+            username="othercontributor",
+            email="other@example.com",
+            password="StrongPassword123!",
+            name="Other Contributor",
+        )
+
+    def test_workspace_requires_authentication(self):
+        response = self.client.get(reverse("workspace"))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("login"), response.url)
+
+    def test_workspace_renders_unified_dashboard(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("workspace"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "base/home.html")
+        self.assertTemplateUsed(response, "public/base.html")
+
+        self.assertEqual(
+            response.context["profile"],
+            self.profile,
+        )
+
+        self.assertEqual(
+            response.context["article_count"],
+            0,
+        )
+
+        self.assertEqual(
+            response.context["editorial_queue_count"],
+            0,
+        )
+
+    def test_dashboard_handles_user_without_profile(self):
+        user_without_profile = User.objects.create_user(
+            username="profileless",
+            email="profileless@example.com",
+            password="StrongPassword123!",
+            name="Profileless Contributor",
+        )
+
+        self.client.force_login(user_without_profile)
+
+        response = self.client.get(reverse("workspace"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.context["profile"])
+        self.assertContains(response, "Profileless Contributor")
+
+    def test_dashboard_only_shows_current_users_memberships(self):
+        organization = Organization.objects.create(
+            name="Dashboard Research Institute",
+            slug="dashboard-research-institute",
+            created_by=self.user,
+        )
+
+        membership = Membership.objects.create(
+            organization=organization,
+            user=self.user,
+            role=Membership.Role.EDITOR,
+            status=Membership.Status.ACTIVE,
+        )
+
+        other_organization = Organization.objects.create(
+            name="Other Research Institute",
+            slug="other-research-institute",
+            created_by=self.other_user,
+        )
+
+        Membership.objects.create(
+            organization=other_organization,
+            user=self.other_user,
+            role=Membership.Role.OWNER,
+            status=Membership.Status.ACTIVE,
+        )
+
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("workspace"))
+
+        self.assertEqual(response.status_code, 200)
+
+        memberships = list(response.context["memberships"])
+
+        self.assertEqual(len(memberships), 1)
+        self.assertEqual(memberships[0], membership)
+
+        self.assertContains(response, "Dashboard Research Institute")
+        self.assertNotContains(response, "Other Research Institute")
+
+    def test_dashboard_shows_only_active_governance_appointments(self):
+        active_assignment = GovernanceAssignment.objects.create(
+            user=self.user,
+            role=GovernanceAssignment.Role.POLICY_AUTHOR,
+            assigned_by=self.other_user,
+        )
+
+        revoked_assignment = GovernanceAssignment.objects.create(
+            user=self.user,
+            role=GovernanceAssignment.Role.GOVERNANCE_AUDITOR,
+            assigned_by=self.other_user,
+            revoked_by=self.other_user,
+            revoked_at=timezone.now(),
+        )
+
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("workspace"))
+
+        self.assertEqual(response.status_code, 200)
+
+        assignments = list(response.context["governance_assignments"])
+
+        self.assertEqual(assignments, [active_assignment])
+        self.assertNotIn(revoked_assignment, assignments)
+        self.assertTrue(response.context["can_access_governance"])
+
+    def test_dashboard_shows_only_current_users_recent_messages(self):
+        topic = Topic.objects.create(name="Engineering")
+
+        room = Room.objects.create(
+            host=self.user,
+            topic=topic,
+            name="Engineering notebook",
+            description="Engineering discussions.",
+        )
+
+        own_message = Message.objects.create(
+            user=self.user,
+            room=room,
+            body="My recent engineering contribution.",
+        )
+
+        Message.objects.create(
+            user=self.other_user,
+            room=room,
+            body="Another contributor's private dashboard activity.",
+        )
+
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("workspace"))
+
+        self.assertEqual(response.status_code, 200)
+
+        recent_messages = list(response.context["recent_messages"])
+
+        self.assertEqual(recent_messages, [own_message])
+        self.assertContains(response, "My recent engineering contribution.")
+        self.assertNotContains(
+            response,
+            "Another contributor's private dashboard activity.",
+        )
+
+    def test_dashboard_preserves_notebook_search(self):
+        topic = Topic.objects.create(name="Engineering")
+
+        matching_room = Room.objects.create(
+            host=self.user,
+            topic=topic,
+            name="Embedded systems notebook",
+            description="Embedded engineering notes.",
+        )
+
+        Room.objects.create(
+            host=self.other_user,
+            topic=topic,
+            name="Accounting notebook",
+            description="Accounting discussions.",
+        )
+
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("workspace"),
+            {"q": "Embedded systems"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        rooms = list(response.context["rooms"])
+
+        self.assertEqual(rooms, [matching_room])
+        self.assertEqual(response.context["room_count"], 1)

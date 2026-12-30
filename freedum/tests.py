@@ -1,6 +1,7 @@
 from django.test import TestCase
 from django.urls import reverse
 from taxonomy.models import EditorialDivision
+from django.contrib.auth import get_user_model
 
 
 class PublicHomepageTests(TestCase):
@@ -49,7 +50,19 @@ class PublicHomepageTests(TestCase):
 class WorkspaceRouteTests(TestCase):
 
     def test_workspace_displays_legacy_notebook_feed(self):
+        User = get_user_model()
+
+        user = User.objects.create_user(
+            username="workspace_test_user",
+            email="workspace-test@example.com",
+            password="StrongPassword123!",
+        )
+
+        self.client.force_login(user)
+
         response = self.client.get(reverse("workspace"))
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "base/home.html")
+        self.assertContains(response, "My Freedum")
+        self.assertContains(response, "Your notebooks")

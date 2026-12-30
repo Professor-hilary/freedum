@@ -2,7 +2,7 @@ from django.shortcuts import render, redirect
 from django.http import HttpResponse
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
+from django.db.models import Q, Count
 from django.contrib.auth import authenticate, login, logout
 from django.views.decorators.http import require_POST
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -10,6 +10,10 @@ from django.db import transaction
 from django.core.paginator import Paginator
 from profiles.models import Profile
 
+from governance.models import GovernanceAssignment
+from organizations.models import Membership
+from publishing.models import Article, EditorialAssignment
+from publishing.queries import contributor_articles, editorial_articles
 from .models import Room, Topic, Message, User
 from .forms import RoomForm, UserForm, NewUserCreationForm, LoginForm
 
@@ -93,36 +97,120 @@ def registerPage(request):
     )
 
 
+@login_required(login_url="/login/")
 def home(request):
-    q = request.GET.get("q") if request.GET.get("q") is not None else ""
+    search_query = request.GET.get("q", "").strip()
 
-    rooms = Room.objects.filter(
-        Q(topic__name__icontains=q) | Q(name__icontains=q) | Q(description__icontains=q)
-    ).order_by(
-        "-created"
-    )  # Sort by latest created rooms (optional)
+    # Community notebooks remain available from My Freedum.
+    rooms = (
+        Room.objects.select_related("host", "topic")
+        .filter(
+            Q(topic__name__icontains=search_query)
+            | Q(name__icontains=search_query)
+            | Q(description__icontains=search_query)
+        )
+        .order_by("-created")
+    )
 
-    # Pagination: Show 5 rooms per page
     paginator = Paginator(rooms, 5)
-    page_number = request.GET.get("page")
-    page_obj = paginator.get_page(page_number)
+    page_obj = paginator.get_page(request.GET.get("page"))
 
-    topics = Topic.objects.all()[:5]  # Limit topics
-    room_count = rooms.count()
+    # Contributor identity.
+    profile = Profile.objects.filter(user=request.user).first()
 
-    # Get the most recent messages related to the query (limit for efficiency)
-    room_messages = Message.objects.filter(Q(room__topic__name__icontains=q)).order_by(
-        "-created"
-    )[
-        :10
-    ]  # Limit to 10 messages
+    # Publishing activity is sourced from the existing authorization query.
+    articles = contributor_articles(actor=request.user)
+
+    article_status_counts = {
+        row["status"]: row["total"]
+        for row in articles.order_by().values("status").annotate(total=Count("pk"))
+    }
+
+    article_status_summary = [
+        {
+            "value": status,
+            "label": label,
+            "count": article_status_counts.get(status, 0),
+        }
+        for status, label in Article.Status.choices
+    ]
+
+    recent_articles = articles[:5]
+
+    # Editorial work is sourced from the existing editorial access query.
+    editorial_queryset = editorial_articles(actor=request.user)
+
+    editorial_queue_count = editorial_queryset.count()
+    editorial_queue = editorial_queryset[:5]
+
+    editorial_assignments = (
+        EditorialAssignment.objects.filter(
+            profile__user=request.user,
+            revoked_at__isnull=True,
+            division__is_active=True,
+        )
+        .select_related("division")
+        .order_by("division__display_order", "division__name", "role")
+    )
+
+    # Organization participation.
+    memberships = (
+        Membership.objects.filter(user=request.user)
+        .exclude(status=Membership.Status.REMOVED)
+        .select_related("organization")
+        .order_by("organization__name")
+    )
+
+    membership_status_counts = {
+        row["status"]: row["total"]
+        for row in memberships.order_by().values("status").annotate(total=Count("pk"))
+    }
+
+    membership_status_summary = [
+        {
+            "value": status,
+            "label": label,
+            "count": membership_status_counts.get(status, 0),
+        }
+        for status, label in Membership.Status.choices
+        if status != Membership.Status.REMOVED
+    ]
+
+    # Institutional appointments are separate from organization roles
+    # and editorial assignments.
+    governance_assignments = GovernanceAssignment.objects.filter(
+        user=request.user,
+        revoked_at__isnull=True,
+    ).order_by("role")
+
+    # Recent community activity authored by this member.
+    recent_messages = (
+        Message.objects.filter(user=request.user)
+        .select_related("room", "room__topic")
+        .order_by("-created")[:5]
+    )
 
     context = {
-        "rooms": page_obj,  # Use paginated rooms
-        "topics": topics,
-        "room_count": room_count,
-        "room_messages": room_messages,
+        "profile": profile,
+        "rooms": page_obj,
+        "page_obj": page_obj,
+        "room_count": paginator.count,
+        "topic_count": Topic.objects.count(),
+        "topics": Topic.objects.order_by("name")[:8],
+        "search_query": search_query,
+        "article_count": articles.count(),
+        "article_status_summary": article_status_summary,
+        "recent_articles": recent_articles,
+        "editorial_queue_count": editorial_queue_count,
+        "editorial_queue": editorial_queue,
+        "editorial_assignments": editorial_assignments,
+        "memberships": memberships[:8],
+        "membership_status_summary": membership_status_summary,
+        "governance_assignments": governance_assignments,
+        "can_access_governance": governance_assignments.exists(),
+        "recent_messages": recent_messages,
     }
+
     return render(request, "base/home.html", context)
 
 

@@ -1,91 +1,481 @@
-{% extends 'main.html' %} {% block content %}
-  {% load static %}
+{% extends "public/base.html" %}
+{% load static %}
 
-  <style>
-    .home-container > div {
-      overflow-y: auto;
-      max-height: 100%;
-      padding: 10px;
-    }
-    
-    .home-container > div::-webkit-scrollbar {
-      width: 8px;
-    }
-    
-    .home-container > div::-webkit-scrollbar-thumb {
-      background-color: #888;
-      border-radius: 4px;
-    }
-    
-    .home-container > div::-webkit-scrollbar-thumb:hover {
-      background-color: #555;
-    }
-    
-    .pagination > li > a {
-      background-color: var(--bg-color) !important;
-      border-color: var(--search-border) !important;
-    }
+{% block title %}My Freedum — Member Workspace{% endblock %}
 
-    .home-container {
-        color: var(--fd-text);
-    }
-    
-    .home-container .topic-column,
-    .home-container .rooms-column {
-        background: transparent;
-        color: var(--fd-text);
-    }
-  </style>
+{% block meta_description %}
+Your personal Freedum workspace for identity, publishing, organizations and community activity.
+{% endblock %}
 
-  <div class="home-container container pt-4">
-    {% comment %}Tags Section{% endcomment %}
-    <div class="topic-column">
-      <div style="" class="d-flex flex-column">
-        <div class="d-flex my-2" style="width: 100%;">
-          <div class="border boder-1 mr-2" style="
-                        width: 45px;
-                        height: 45px;
-                        object-fit: contain;
-                        border-radius: 5%;
-                        border-color: var(--search-border);
-                    ">
-            {% if request.user.is_authenticated %}
-              <img src="{{ request.user.avatar.url }}" alt="profile-pic" style="width: 100% !important; height: 100% !important" srcset="" class="" />
-            {% else %}
-              <img src="{% static 'img/profile.png' %}" alt="profile-pic" style="width: 100% !important" srcset="" class="" />
-            {% endif %}
-          </div>
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/my-freedum.css' %}">
+{% endblock %}
 
-          <div class="container px-0" style="width: 70%;">
-            {% if request.user.is_authenticated %}
-              <div class="d-flex flex-column">
-                <p class="m-0" style="width: 100%;overflow: scroll;">{{ request.user.name}}</p>
-                <a href="{% url 'user-profile' request.user.id %}" class="text-danger" style="font-style: italic; font-size: .8em;">@{{ request.user.username }}</a>
-              </div>
-            {% else %}
-              <div class="d-flex flex-column">
-                <p class="m-0">Guest User</p>
-                <a href="{% url 'login' %}">(Login)</a>
-              </div>
-            {% endif %}
-          </div>
+{% block content %}
+<div class="my-freedum">
+
+    <header class="mf-heading">
+        <div>
+            <p class="mf-eyebrow">PERSONAL WORKSPACE</p>
+            <h1>My Freedum</h1>
+            <p class="mf-intro">
+                Your contributions, responsibilities and participation
+                across Freedum.
+            </p>
         </div>
-        <div class="bg-warning my-2" style="width: 100%; height: 1px"></div>
 
-        {% include 'base/topics_component.html' %}
-      </div>
+        <a class="mf-button mf-button-primary"
+           href="{% url 'publishing_workspace:create' %}">
+            Write an article
+        </a>
+    </header>
+
+    <!-- Identity -->
+    <section class="mf-identity mf-panel"
+             aria-labelledby="identity-heading">
+
+        <div class="mf-identity-main">
+            <div class="mf-avatar" aria-hidden="true">
+                {{ profile.display_name|default:request.user.username|first|upper }}
+            </div>
+
+            <div>
+                <p class="mf-eyebrow">YOUR IDENTITY</p>
+
+                <h2 id="identity-heading">
+                    {{ profile.display_name|default:request.user.name|default:request.user.username }}
+                </h2>
+
+                <p class="mf-muted">
+                    @{{ request.user.username }}
+                </p>
+
+                {% if profile.headline %}
+                    <p>{{ profile.headline }}</p>
+                {% endif %}
+
+                {% if profile.location %}
+                    <p class="mf-muted">{{ profile.location }}</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="mf-identity-actions">
+            <a class="mf-button mf-button-secondary"
+               href="{% url 'profiles:edit' %}">
+                Edit contributor profile
+            </a>
+
+            {% if profile.is_public %}
+                <span class="mf-status mf-status-active">
+                    Public profile
+                </span>
+            {% else %}
+                <span class="mf-status mf-status-neutral">
+                    Private profile
+                </span>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- Workspace overview -->
+    <section class="mf-overview" aria-label="Workspace overview">
+
+        <a class="mf-stat mf-panel"
+           href="{% url 'publishing_workspace:dashboard' %}">
+            <span class="mf-stat-label">Your articles</span>
+            <strong>{{ article_count }}</strong>
+            <span class="mf-stat-link">Open publishing desk</span>
+        </a>
+
+        <a class="mf-stat mf-panel"
+           href="{% url 'publishing_workspace:editorial' %}">
+            <span class="mf-stat-label">Editorial queue</span>
+            <strong>{{ editorial_queue_count }}</strong>
+            <span class="mf-stat-link">Open editorial desk</span>
+        </a>
+
+        <div class="mf-stat mf-panel">
+            <span class="mf-stat-label">Organizations</span>
+            <strong>{{ memberships|length }}</strong>
+            <span class="mf-stat-link">Your memberships</span>
+        </div>
+
+        <div class="mf-stat mf-panel">
+            <span class="mf-stat-label">Community notebooks</span>
+            <strong>{{ room_count }}</strong>
+            <span class="mf-stat-link">Available notebooks</span>
+        </div>
+
+    </section>
+
+    <div class="mf-columns">
+
+        <div class="mf-primary-column">
+
+            <!-- Publishing -->
+            <section class="mf-panel mf-section"
+                     aria-labelledby="publishing-heading">
+
+                <div class="mf-section-heading">
+                    <div>
+                        <p class="mf-eyebrow">YOUR CONTRIBUTIONS</p>
+                        <h2 id="publishing-heading">Publishing activity</h2>
+                    </div>
+
+                    <a href="{% url 'publishing_workspace:dashboard' %}">
+                        View publishing desk
+                    </a>
+                </div>
+
+                <div class="mf-status-grid">
+                    {% for item in article_status_summary %}
+                        {% if item.count %}
+                            <div class="mf-status-count">
+                                <strong>{{ item.count }}</strong>
+                                <span>{{ item.label }}</span>
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+
+                <div class="mf-subsection-heading">
+                    <h3>Recently updated articles</h3>
+                    <a href="{% url 'publishing_workspace:create' %}">
+                        New article
+                    </a>
+                </div>
+
+                {% if recent_articles %}
+                    <div class="mf-list">
+                        {% for article in recent_articles %}
+                            <article class="mf-list-item">
+                                <div class="mf-list-content">
+                                    <h3>
+                                        {% if article.status == "published" %}
+                                            <a href="{% url 'publishing:article-detail' article.slug %}">
+                                                {{ article.title }}
+                                            </a>
+                                        {% elif article.status == "draft" or article.status == "revision_requested" %}
+                                            <a href="{% url 'publishing_workspace:edit' article.pk %}">
+                                                {{ article.title }}
+                                            </a>
+                                        {% else %}
+                                            {{ article.title }}
+                                        {% endif %}
+                                    </h3>
+
+                                    <p class="mf-muted">
+                                        {{ article.division.name }}
+                                        · Updated {{ article.updated_at|date:"d M Y" }}
+                                    </p>
+                                </div>
+
+                                <span class="mf-status mf-status-{{ article.status }}">
+                                    {{ article.get_status_display }}
+                                </span>
+                            </article>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="mf-empty">
+                        <h3>Your publishing journey starts here.</h3>
+                        <p>
+                            Create an article to begin contributing ideas,
+                            research and knowledge to Freedum.
+                        </p>
+                        <a href="{% url 'publishing_workspace:create' %}">
+                            Create your first article
+                        </a>
+                    </div>
+                {% endif %}
+            </section>
+
+            <!-- Editorial responsibilities -->
+            <section class="mf-panel mf-section"
+                     aria-labelledby="editorial-heading">
+
+                <div class="mf-section-heading">
+                    <div>
+                        <p class="mf-eyebrow">EDITORIAL RESPONSIBILITIES</p>
+                        <h2 id="editorial-heading">Editorial work</h2>
+                    </div>
+
+                    <a href="{% url 'publishing_workspace:editorial' %}">
+                        Open editorial desk
+                    </a>
+                </div>
+
+                {% if editorial_assignments %}
+                    <div class="mf-assignment-list">
+                        {% for assignment in editorial_assignments %}
+                            <div class="mf-assignment">
+                                <strong>{{ assignment.get_role_display }}</strong>
+                                <span>{{ assignment.division.name }}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="mf-muted">
+                        You do not currently hold an active editorial appointment.
+                    </p>
+                {% endif %}
+
+                {% if editorial_queue %}
+                    <h3 class="mf-subheading">Articles requiring editorial attention</h3>
+
+                    <div class="mf-list">
+                        {% for article in editorial_queue %}
+                            <article class="mf-list-item">
+                                <div class="mf-list-content">
+                                    <h3>
+                                        <a href="{% url 'publishing_workspace:editorial-article' article.pk %}">
+                                            {{ article.title }}
+                                        </a>
+                                    </h3>
+                                    <p class="mf-muted">
+                                        {{ article.division.name }}
+                                        · {{ article.get_status_display }}
+                                    </p>
+                                </div>
+                            </article>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="mf-muted">
+                        There are no articles currently in your editorial queue.
+                    </p>
+                {% endif %}
+            </section>
+
+            <!-- Community -->
+            <section class="mf-panel mf-section"
+                     aria-labelledby="community-heading">
+
+                <div class="mf-section-heading">
+                    <div>
+                        <p class="mf-eyebrow">COMMUNITY</p>
+                        <h2 id="community-heading">Your notebooks</h2>
+                    </div>
+
+                    <a href="{% url 'create-room' %}">
+                        Create notebook
+                    </a>
+                </div>
+
+                <form method="get"
+                      action="{% url 'workspace' %}"
+                      class="mf-search">
+
+                    <label for="notebook-search">
+                        Search notebooks and topics
+                    </label>
+
+                    <div>
+                        <input id="notebook-search"
+                               type="search"
+                               name="q"
+                               value="{{ search_query }}"
+                               placeholder="Search notebooks...">
+
+                        <button type="submit">Search</button>
+                    </div>
+                </form>
+
+                {% if rooms %}
+                    <div class="mf-list">
+                        {% for room in rooms %}
+                            <article class="mf-list-item">
+                                <div class="mf-list-content">
+                                    <h3>
+                                        <a href="{% url 'room' room.id %}">
+                                            {{ room.name }}
+                                        </a>
+                                    </h3>
+
+                                    <p class="mf-muted">
+                                        {% if room.topic %}
+                                            {{ room.topic.name }}
+                                        {% endif %}
+
+                                        {% if room.host %}
+                                            · Created by {{ room.host }}
+                                        {% endif %}
+                                    </p>
+
+                                    {% if room.description %}
+                                        <p>{{ room.description|truncatewords:22 }}</p>
+                                    {% endif %}
+                                </div>
+                            </article>
+                        {% endfor %}
+                    </div>
+
+                    {% if page_obj.has_other_pages %}
+                        <nav class="mf-pagination"
+                             aria-label="Notebook pages">
+
+                            {% if page_obj.has_previous %}
+                                <a href="?q={{ search_query|urlencode }}&page={{ page_obj.previous_page_number }}">
+                                    Previous
+                                </a>
+                            {% endif %}
+
+                            <span>
+                                Page {{ page_obj.number }}
+                                of {{ page_obj.paginator.num_pages }}
+                            </span>
+
+                            {% if page_obj.has_next %}
+                                <a href="?q={{ search_query|urlencode }}&page={{ page_obj.next_page_number }}">
+                                    Next
+                                </a>
+                            {% endif %}
+                        </nav>
+                    {% endif %}
+                {% else %}
+                    <p class="mf-muted">
+                        No notebooks match this search.
+                    </p>
+                {% endif %}
+
+                <div class="mf-community-links">
+                    <a href="{% url 'topics' %}">
+                        Explore topics
+                    </a>
+                    <a href="{% url 'activities' %}">
+                        Community activity
+                    </a>
+                </div>
+
+                {% if recent_messages %}
+                    <h3 class="mf-subheading">Your recent messages</h3>
+
+                    <div class="mf-list">
+                        {% for message in recent_messages %}
+                            <article class="mf-list-item">
+                                <div class="mf-list-content">
+                                    <p>{{ message.body|truncatewords:25 }}</p>
+                                    <p class="mf-muted">
+                                        <a href="{% url 'room' message.room.pk %}">
+                                            {{ message.room.name }}
+                                        </a>
+                                        · {{ message.created|date:"d M Y, H:i" }}
+                                    </p>
+                                </div>
+                            </article>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </section>
+
+        </div>
+
+        <aside class="mf-secondary-column">
+
+            <!-- Organizations -->
+            <section class="mf-panel mf-section"
+                     aria-labelledby="organizations-heading">
+
+                <div class="mf-section-heading">
+                    <div>
+                        <p class="mf-eyebrow">COLLABORATION</p>
+                        <h2 id="organizations-heading">Organizations</h2>
+                    </div>
+                </div>
+
+                {% if membership_status_summary %}
+                    <div class="mf-compact-stats">
+                        {% for item in membership_status_summary %}
+                            <div>
+                                <span>{{ item.label }}</span>
+                                <strong>{{ item.count }}</strong>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                {% if memberships %}
+                    <div class="mf-list">
+                        {% for membership in memberships %}
+                            <article class="mf-list-item mf-membership">
+                                <div class="mf-list-content">
+                                    <h3>{{ membership.organization.name }}</h3>
+                                    <p class="mf-muted">
+                                        {{ membership.get_role_display }}
+                                    </p>
+                                </div>
+
+                                <span class="mf-status mf-status-{{ membership.status }}">
+                                    {{ membership.get_status_display }}
+                                </span>
+                            </article>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="mf-muted">
+                        You are not currently a member of an organization.
+                    </p>
+                {% endif %}
+            </section>
+
+            <!-- Governance -->
+            <section class="mf-panel mf-section"
+                     aria-labelledby="governance-heading">
+
+                <div class="mf-section-heading">
+                    <div>
+                        <p class="mf-eyebrow">INSTITUTIONAL RESPONSIBILITY</p>
+                        <h2 id="governance-heading">Governance</h2>
+                    </div>
+                </div>
+
+                {% if can_access_governance %}
+                    <div class="mf-list">
+                        {% for assignment in governance_assignments %}
+                            <div class="mf-assignment">
+                                <strong>{{ assignment.get_role_display }}</strong>
+                                <span>Active appointment</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                    <a class="mf-button mf-button-secondary mf-full-button"
+                       href="{% url 'governance:dashboard' %}">
+                        Open governance workspace
+                    </a>
+                {% else %}
+                    <p class="mf-muted">
+                        No active institutional governance appointments.
+                    </p>
+                {% endif %}
+            </section>
+
+            <!-- Account shortcuts -->
+            <section class="mf-panel mf-section"
+                     aria-labelledby="account-heading">
+
+                <p class="mf-eyebrow">ACCOUNT</p>
+                <h2 id="account-heading">Account settings</h2>
+
+                <nav class="mf-account-links"
+                     aria-label="Account settings">
+
+                    <a href="{% url 'profiles:edit' %}">
+                        Contributor profile
+                    </a>
+
+                    <a href="{% url 'update-user' %}">
+                        Account information
+                    </a>
+
+                    <a href="{% url 'publishing_workspace:dashboard' %}">
+                        Publishing workspace
+                    </a>
+                </nav>
+            </section>
+
+        </aside>
     </div>
-
-    {% comment %}Notebooks Section{% endcomment %}
-    <div class="rooms-column">
-      <div class="d-flex mb-1" style="justify-content: space-between; align-items: center">
-        <h3>Notebooks</h3>
-
-        <a href="{% url 'create-room' %}"><button class="btn btn-primary">Create <i class="fa fa-book" aria-hidden="true"></i> </button></a>
-      </div>
-      <p class="mb-4"><i>{{ room_count }} notebooks available</i></p>
-
-      {% include 'base/feed_component.html' %}
-    </div>
-  </div>
+</div>
 {% endblock %}
