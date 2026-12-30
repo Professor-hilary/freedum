@@ -1,0 +1,63 @@
+{% extends "main.html" %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+        <div>
+            <p class="small text-muted text-uppercase fw-bold">My Freedum</p>
+            <h1>Organizations</h1>
+        </div>
+        <a class="btn btn-outline-primary" href="{% url 'organizations:directory' %}">
+            Public directory
+        </a>
+    </div>
+
+    <section class="mb-5">
+        <h2 class="h4 mb-3">Your memberships</h2>
+
+        <div class="list-group">
+            {% for membership in memberships %}
+                <div class="list-group-item d-flex flex-wrap justify-content-between gap-3">
+                    <div>
+                        <h3 class="h5 mb-1">
+                            {{ membership.organization.name }}
+                        </h3>
+                        <p class="small text-muted mb-0">
+                            {{ membership.get_role_display }}
+                            · {{ membership.get_status_display }}
+                        </p>
+                    </div>
+
+                    {% if membership.status == "active" %}
+                        <a
+                            class="btn btn-sm btn-outline-primary align-self-center"
+                            href="{% url 'organizations:workspace' membership.organization.slug %}"
+                        >
+                            Open workspace
+                        </a>
+                    {% endif %}
+                </div>
+            {% empty %}
+                <p class="text-muted">You do not have any organization memberships yet.</p>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-body">
+            <h2 class="h4">Create an organization</h2>
+            <p class="text-muted">
+                Establish an organization identity on Freedum.
+            </p>
+
+            <form method="post" action="{% url 'organizations:create' %}">
+                {% csrf_token %}
+                {{ form.as_p }}
+                <button class="btn btn-primary" type="submit">
+                    Create organization
+                </button>
+            </form>
+        </div>
+    </section>
+</div>
+{% endblock %}

@@ -1,0 +1,163 @@
+{% extends "main.html" %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-start mb-4">
+        <div>
+            <p class="small text-muted text-uppercase fw-bold">Organization workspace</p>
+            <h1>{{ organization.name }}</h1>
+            <p class="text-muted">
+                {{ membership.get_role_display }}
+                · Active membership
+            </p>
+        </div>
+
+        {% if organization.is_public %}
+            <a
+                class="btn btn-outline-primary"
+                href="{% url 'organizations:detail' organization.slug %}"
+            >
+                View public page
+            </a>
+        {% endif %}
+    </div>
+
+    {% if can_manage %}
+        <section class="card mb-4">
+            <div class="card-body">
+                <h2 class="h4">Organization details</h2>
+
+                <form method="post" action="{% url 'organizations:update' organization.slug %}">
+                    {% csrf_token %}
+                    {{ profile_form.as_p }}
+                    <button class="btn btn-primary" type="submit">
+                        Save changes
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <section class="card mb-4">
+            <div class="card-body">
+                <h2 class="h4">Membership management</h2>
+
+                <form
+                    method="post"
+                    action="{% url 'organizations:invite' organization.slug %}"
+                    class="mb-4"
+                >
+                    {% csrf_token %}
+                    {{ invite_form.as_p }}
+                    <button class="btn btn-outline-primary" type="submit">
+                        Invite member
+                    </button>
+                </form>
+
+                <div class="list-group">
+                    {% for item in memberships %}
+                        <div class="list-group-item">
+                            <div class="d-flex flex-wrap justify-content-between gap-2">
+                                <div>
+                                    <strong>{{ item.user.get_full_name|default:item.user.username }}</strong>
+                                    <p class="small text-muted mb-0">
+                                        {{ item.user.email }}
+                                        · {{ item.get_role_display }}
+                                        · {{ item.get_status_display }}
+                                    </p>
+                                </div>
+
+                                {% if item.user_id != request.user.id and item.status != "removed" %}
+                                    <div class="d-flex flex-wrap gap-2">
+                                        {% if item.status == "pending" %}
+                                            <form method="post" action="{% url 'organizations:membership-action' organization.slug item.pk %}">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="action" value="activate">
+                                                <button class="btn btn-sm btn-outline-success" type="submit">Activate</button>
+                                            </form>
+                                        {% endif %}
+
+                                        {% if item.status == "active" %}
+                                            <form method="post" action="{% url 'organizations:membership-action' organization.slug item.pk %}">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="action" value="role">
+                                                <select class="form-select form-select-sm mb-1" name="role">
+                                                    <option value="member" {% if item.role == "member" %}selected{% endif %}>Member</option>
+                                                    <option value="editor" {% if item.role == "editor" %}selected{% endif %}>Editor</option>
+                                                    <option value="administrator" {% if item.role == "administrator" %}selected{% endif %}>Administrator</option>
+                                                </select>
+                                                <button class="btn btn-sm btn-outline-primary" type="submit">Change role</button>
+                                            </form>
+
+                                            {% if item.role != "owner" %}
+                                                <form method="post" action="{% url 'organizations:membership-action' organization.slug item.pk %}">
+                                                    {% csrf_token %}
+                                                    <input type="hidden" name="action" value="suspend">
+                                                    <button class="btn btn-sm btn-outline-warning" type="submit">Suspend</button>
+                                                </form>
+
+                                                <form method="post" action="{% url 'organizations:membership-action' organization.slug item.pk %}">
+                                                    {% csrf_token %}
+                                                    <input type="hidden" name="action" value="remove">
+                                                    <button class="btn btn-sm btn-outline-danger" type="submit">Remove</button>
+                                                </form>
+
+                                                {% if membership.role == "owner" %}
+                                                    <form method="post" action="{% url 'organizations:membership-action' organization.slug item.pk %}">
+                                                        {% csrf_token %}
+                                                        <input type="hidden" name="action" value="transfer">
+                                                        <button class="btn btn-sm btn-outline-dark" type="submit">Transfer ownership</button>
+                                                    </form>
+                                                {% endif %}
+                                            {% endif %}
+                                        {% endif %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+
+        <section class="card mb-4">
+            <div class="card-body">
+                <h2 class="h4">Verification</h2>
+                <p>
+                    Current status:
+                    <strong>{{ organization.get_verification_status_display }}</strong>
+                </p>
+
+                {% if organization.verification_status == "unverified" or organization.verification_status == "rejected" %}
+                    <form method="post" action="{% url 'organizations:verification' organization.slug %}">
+                        {% csrf_token %}
+                        <label class="form-label" for="verification-notes">Supporting notes</label>
+                        <textarea class="form-control mb-3" id="verification-notes" name="notes" rows="3"></textarea>
+                        <button class="btn btn-outline-primary" type="submit">
+                            Request verification
+                        </button>
+                    </form>
+                {% endif %}
+            </div>
+        </section>
+    {% endif %}
+
+    <section>
+        <h2 class="h3 mb-3">Published contributions</h2>
+
+        {% for article in articles %}
+            <article class="border-bottom py-3">
+                <h3 class="h5">
+                    <a href="{% url 'publishing:article-detail' article.slug %}">
+                        {{ article.title }}
+                    </a>
+                </h3>
+                {% if article.summary %}
+                    <p>{{ article.summary }}</p>
+                {% endif %}
+            </article>
+        {% empty %}
+            <p class="text-muted">No published contributions yet.</p>
+        {% endfor %}
+    </section>
+</div>
+{% endblock %}

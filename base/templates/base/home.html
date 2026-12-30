@@ -382,6 +382,10 @@ Your personal Freedum workspace for identity, publishing, organizations and comm
                         <p class="mf-eyebrow">COLLABORATION</p>
                         <h2 id="organizations-heading">Organizations</h2>
                     </div>
+                
+                    <a href="{% url 'organizations:dashboard' %}">
+                        Manage organizations
+                    </a>
                 </div>
 
                 {% if membership_status_summary %}
@@ -400,7 +404,15 @@ Your personal Freedum workspace for identity, publishing, organizations and comm
                         {% for membership in memberships %}
                             <article class="mf-list-item mf-membership">
                                 <div class="mf-list-content">
-                                    <h3>{{ membership.organization.name }}</h3>
+                                    <h3>
+                                        {% if membership.status == "active" %}
+                                            <a href="{% url 'organizations:workspace' membership.organization.slug %}">
+                                                {{ membership.organization.name }}
+                                            </a>
+                                        {% else %}
+                                            {{ membership.organization.name }}
+                                        {% endif %}
+                                    </h3>
                                     <p class="mf-muted">
                                         {{ membership.get_role_display }}
                                     </p>

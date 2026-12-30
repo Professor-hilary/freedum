@@ -1083,3 +1083,184 @@ class OrganizationGovernanceServiceTests(TestCase):
         ).order_by("created_at")
 
         self.assertEqual(events.count(), 2)
+
+
+class OrganizationViewTests(TestCase):
+
+    def setUp(self):
+        self.owner = User.objects.create_user(
+            username="viewowner",
+            email="viewowner@example.com",
+            password="TestPassword123!",
+        )
+
+        self.member = User.objects.create_user(
+            username="viewmember",
+            email="viewmember@example.com",
+            password="TestPassword123!",
+        )
+
+        self.organization = create_organization(
+            created_by=self.owner,
+            name="Freedum Engineering",
+            slug="freedum-engineering",
+            organization_type=Organization.OrganizationType.ENGINEERING_TEAM,
+            description="Engineering and innovation.",
+        )
+
+    def test_organization_directory_only_shows_public_organizations(self):
+        response = self.client.get("/organizations/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "No public organizations found.")
+        self.assertNotContains(response, "Freedum Engineering")
+
+    def test_public_organization_appears_in_directory(self):
+        self.organization.is_public = True
+        self.organization.save(update_fields=["is_public"])
+
+        response = self.client.get("/organizations/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Freedum Engineering")
+
+    def test_private_organization_public_page_returns_404(self):
+        response = self.client.get(
+            "/organizations/freedum-engineering/"
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_public_organization_page_is_accessible(self):
+        self.organization.is_public = True
+        self.organization.save(update_fields=["is_public"])
+
+        response = self.client.get(
+            "/organizations/freedum-engineering/"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Freedum Engineering")
+        self.assertNotContains(response, "Membership management")
+
+    def test_anonymous_user_cannot_access_organization_workspace(self):
+        response = self.client.get(
+            "/organizations/freedum-engineering/workspace/"
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+    def test_active_owner_can_access_workspace(self):
+        self.client.force_login(self.owner)
+
+        response = self.client.get(
+            "/organizations/freedum-engineering/workspace/"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Membership management")
+
+    def test_nonmember_cannot_access_private_workspace(self):
+        self.client.force_login(self.member)
+
+        response = self.client.get(
+            "/organizations/freedum-engineering/workspace/"
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_owner_can_make_organization_public(self):
+        self.client.force_login(self.owner)
+
+        response = self.client.post(
+            "/organizations/freedum-engineering/update/",
+            {
+                "name": "Freedum Engineering",
+                "organization_type": Organization.OrganizationType.ENGINEERING_TEAM,
+                "description": "Engineering and innovation.",
+                "website": "",
+                "location": "Kampala",
+                "is_public": "on",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        self.organization.refresh_from_db()
+        self.assertTrue(self.organization.is_public)
+
+    def test_owner_can_invite_existing_freedum_user(self):
+        self.client.force_login(self.owner)
+
+        response = self.client.post(
+            "/organizations/freedum-engineering/invite/",
+            {"email": self.member.email},
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        membership = Membership.objects.get(
+            organization=self.organization,
+            user=self.member,
+        )
+
+        self.assertEqual(membership.status, Membership.Status.PENDING)
+
+    def test_organization_creation_creates_owner_membership(self):
+        self.client.force_login(self.member)
+
+        response = self.client.post(
+            "/organizations/create/",
+            {
+                "name": "New Research Group",
+                "slug": "new-research-group",
+                "organization_type": Organization.OrganizationType.RESEARCH_INSTITUTION,
+                "description": "Research and development.",
+                "website": "",
+                "location": "Kampala",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        organization = Organization.objects.get(
+            slug="new-research-group"
+        )
+
+        membership = Membership.objects.get(
+            organization=organization,
+            user=self.member,
+        )
+
+        self.assertEqual(membership.role, Membership.Role.OWNER)
+        self.assertEqual(membership.status, Membership.Status.ACTIVE)
+
+    def test_non_manager_cannot_change_organization_profile(self):
+        Membership.objects.create(
+            organization=self.organization,
+            user=self.member,
+            role=Membership.Role.EDITOR,
+            status=Membership.Status.ACTIVE,
+            joined_at=timezone.now(),
+        )
+
+        self.client.force_login(self.member)
+
+        response = self.client.post(
+            "/organizations/freedum-engineering/update/",
+            {
+                "name": "Unauthorized Change",
+                "organization_type": Organization.OrganizationType.OTHER,
+                "description": "",
+                "website": "",
+                "location": "",
+            },
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        self.organization.refresh_from_db()
+        self.assertEqual(
+            self.organization.name,
+            "Freedum Engineering",
+        )

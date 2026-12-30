@@ -33,6 +33,11 @@ class Organization(models.Model):
     website = models.URLField(max_length=300, blank=True)
     location = models.CharField(max_length=180, blank=True)
 
+    is_public = models.BooleanField(
+        default=False,
+        help_text="Allow this organization to appear in Freedum's public directory.",
+    )
+
     verification_status = models.CharField(
         max_length=20,
         choices=VerificationStatus.choices,
@@ -167,7 +172,6 @@ class Membership(models.Model):
         return f"{self.user} u2014 {self.organization} ({self.role})"
 
 
-
 class OrganizationVerificationEvent(models.Model):
     organization = models.ForeignKey(
         Organization,
@@ -206,7 +210,7 @@ class OrganizationVerificationEvent(models.Model):
 
     def __str__(self):
         return (
-            f"{self.organization.name} — "
+            f"{self.organization.name} u2014 "
             f"{self.get_previous_status_display()} to "
             f"{self.get_new_status_display()}"
         )

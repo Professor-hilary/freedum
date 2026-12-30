@@ -161,6 +161,8 @@ def home(request):
         .order_by("organization__name")
     )
 
+    membership_count = memberships.count()
+
     membership_status_counts = {
         row["status"]: row["total"]
         for row in memberships.order_by().values("status").annotate(total=Count("pk"))
@@ -204,6 +206,7 @@ def home(request):
         "editorial_queue_count": editorial_queue_count,
         "editorial_queue": editorial_queue,
         "editorial_assignments": editorial_assignments,
+        "membership_count": membership_count,
         "memberships": memberships[:8],
         "membership_status_summary": membership_status_summary,
         "governance_assignments": governance_assignments,

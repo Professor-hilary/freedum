@@ -1,0 +1,57 @@
+{% extends "main.html" %}
+
+{% block content %}
+<div class="container py-5">
+    <header class="border-bottom pb-4 mb-4">
+        <p class="small text-muted text-uppercase fw-bold">
+            {{ organization.get_organization_type_display }}
+            {% if organization.verification_status == "verified" %}
+                · Verified organization
+            {% endif %}
+        </p>
+
+        <h1>{{ organization.name }}</h1>
+
+        {% if organization.location %}
+            <p class="text-muted">{{ organization.location }}</p>
+        {% endif %}
+
+        {% if organization.description %}
+            <div class="mt-3">{{ organization.description|linebreaks }}</div>
+        {% endif %}
+
+        {% if organization.website %}
+            <p class="mt-3">
+                <a href="{{ organization.website }}" target="_blank" rel="noopener noreferrer">
+                    Organization website
+                </a>
+            </p>
+        {% endif %}
+    </header>
+
+    <section>
+        <h2 class="h3 mb-3">Published contributions</h2>
+
+        {% for article in articles %}
+            <article class="border-bottom py-3">
+                <h3 class="h5">
+                    <a href="{% url 'publishing:article-detail' article.slug %}">
+                        {{ article.title }}
+                    </a>
+                </h3>
+
+                {% if article.summary %}
+                    <p>{{ article.summary }}</p>
+                {% endif %}
+
+                <p class="small text-muted mb-0">
+                    {{ article.division.name }}
+                    · Published {{ article.published_at|date:"M j, Y" }}
+                </p>
+            </article>
+        {% empty %}
+            <p class="text-muted">No published contributions yet.</p>
+        {% endfor %}
+    </section>
+</div>
+{% endblock %}

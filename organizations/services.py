@@ -374,6 +374,7 @@ def update_organization_profile(
         "description",
         "website",
         "location",
+        "is_public",
     }
 
     invalid_fields = set(changes) - allowed_fields
