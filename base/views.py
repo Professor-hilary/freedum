@@ -1,4 +1,4 @@
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
 from django.http import HttpResponse
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -93,6 +93,37 @@ def registerPage(request):
         "base/register.html",
         {
             "form": form,
+        },
+    )
+
+
+def community(request):
+    search_query = request.GET.get("q", "").strip()
+
+    rooms = Room.objects.select_related(
+        "host",
+        "topic",
+    )
+
+    if search_query:
+        rooms = rooms.filter(
+            Q(name__icontains=search_query)
+            | Q(description__icontains=search_query)
+            | Q(topic__name__icontains=search_query)
+            | Q(host__username__icontains=search_query)
+        )
+
+    paginator = Paginator(rooms.order_by("-created"), 12)
+    page_obj = paginator.get_page(request.GET.get("page"))
+
+    return render(
+        request,
+        "base/community.html",
+        {
+            "rooms": page_obj,
+            "page_obj": page_obj,
+            "search_query": search_query,
+            "room_count": paginator.count,
         },
     )
 
@@ -218,24 +249,36 @@ def home(request):
 
 
 def room(request, pk):
-    room = Room.objects.get(id=pk)
-    room_messages = room.message_set.all()
-    participants = room.participants.all()
+    notebook = get_object_or_404(
+        Room.objects.select_related("host", "topic"),
+        pk=pk,
+    )
 
     if request.method == "POST":
-        message = Message.objects.create(
-            user=request.user,
-            room=room,
-            body=request.POST.get("body"),
-        )
-        room.participants.add(request.user)
-        return redirect("room", pk=room.id)
+        if not request.user.is_authenticated:
+            messages.info(request, "Sign in to participate in this notebook.")
+            return redirect("login")
+
+        body = request.POST.get("body", "").strip()
+
+        if not body:
+            messages.error(request, "Your comment cannot be empty.")
+        else:
+            Message.objects.create(
+                user=request.user,
+                room=notebook,
+                body=body,
+            )
+            notebook.participants.add(request.user)
+
+        return redirect("room", pk=notebook.pk)
 
     context = {
-        "room": room,
-        "room_messages": room_messages,
-        "participants": participants,
+        "room": notebook,
+        "room_messages": notebook.message_set.select_related("user").all(),
+        "participants": notebook.participants.all(),
     }
+
     return render(request, "base/room.html", context)
 
 
@@ -253,75 +296,131 @@ def userProfile(request, pk):
     return render(request, "base/profile.html", content)
 
 
-@login_required(login_url="/login")
+@login_required(login_url="/login/")
 def createRoom(request):
-    form = RoomForm()
-    topics = Topic.objects.all()
+    topics = Topic.objects.order_by("name")
 
     if request.method == "POST":
-        topic_name = request.POST.get("topic")
-        topic, created = Topic.objects.get_or_create(name=topic_name)
+        topic_name = request.POST.get("topic", "").strip()
+        name = request.POST.get("name", "").strip()
+        description = request.POST.get("description", "").strip()
 
-        Room.objects.create(
-            host=request.user,
-            topic=topic,
-            name=request.POST.get("name"),
-            description=request.POST.get("description"),
-        )
+        if not topic_name or not name:
+            messages.error(
+                request,
+                "A notebook title and tag are required.",
+            )
+        else:
+            topic, _ = Topic.objects.get_or_create(name=topic_name)
 
-        return redirect("home")
+            room = Room.objects.create(
+                host=request.user,
+                topic=topic,
+                name=name,
+                description=description,
+            )
 
-    context = {"form": form, "topics": topics}
-    return render(request, "base/workspace.html", context)
+            messages.success(request, "Your notebook has been created.")
+            return redirect("room", pk=room.pk)
+
+    return render(
+        request,
+        "base/room_form.html",
+        {
+            "topics": topics,
+            "page_title": "Create a notebook",
+        },
+    )
 
 
-@login_required(login_url="/login")
+@login_required(login_url="/login/")
 def updateRoom(request, pk):
-    room = Room.objects.get(id=pk)
-    form = RoomForm(instance=room)
-    topics = Topic.objects.all()
+    room = get_object_or_404(Room, pk=pk)
+
     if request.user != room.host:
-        return HttpResponse("You're not allowed here")
+        return HttpResponse("You're not allowed here", status=403)
+
+    topics = Topic.objects.order_by("name")
 
     if request.method == "POST":
-        topic_name = request.POST.get("topic")
-        topic, created = Topic.objects.get_or_create(name=topic_name)
-        room.name = request.POST.get("name")
-        room.topic = topic
-        room.description = request.POST.get("description")
-        room.save()
-        return redirect("home")
+        topic_name = request.POST.get("topic", "").strip()
+        name = request.POST.get("name", "").strip()
+        description = request.POST.get("description", "").strip()
 
-    context = {"form": form, "topics": topics, "room": room}
-    return render(request, "base/workspace.html", context)
+        if not topic_name or not name:
+            messages.error(
+                request,
+                "A notebook title and tag are required.",
+            )
+        else:
+            topic, _ = Topic.objects.get_or_create(name=topic_name)
+
+            room.name = name
+            room.topic = topic
+            room.description = description
+            room.save()
+
+            messages.success(request, "Your notebook has been updated.")
+            return redirect("room", pk=room.pk)
+
+    return render(
+        request,
+        "base/room_form.html",
+        {
+            "topics": topics,
+            "room": room,
+            "page_title": "Edit notebook",
+        },
+    )
 
 
-@login_required(login_url="/login")
+@login_required(login_url="/login/")
 def deleteRoom(request, pk):
-    room = Room.objects.get(id=pk)
+    room = get_object_or_404(Room, pk=pk)
 
     if request.user != room.host:
-        return HttpResponse("You're not allowed here")
+        return HttpResponse("You're not allowed here", status=403)
 
     if request.method == "POST":
         room.delete()
-        return redirect("home")
+        messages.success(request, "Notebook deleted.")
+        return redirect("community")
 
-    return render(request, "base/workspace.html", {"obj": room})
+    return render(
+        request,
+        "base/confirm_delete.html",
+        {
+            "obj": room,
+            "object_type": "notebook",
+        },
+    )
 
 
-@login_required(login_url="/login")
+@login_required(login_url="/login/")
 def deleteMessage(request, pk):
-    message = Message.objects.get(id=pk)
+    message = get_object_or_404(
+        Message.objects.select_related("room"),
+        pk=pk,
+    )
 
     if request.user != message.user:
-        return HttpResponse("You're not allowed here")
+        return HttpResponse("You're not allowed here", status=403)
+
+    room_id = message.room_id
 
     if request.method == "POST":
         message.delete()
-        return redirect("home")
+        messages.success(request, "Comment deleted.")
+        return redirect("room", pk=room_id)
 
-    return render(request, "base/workspace.html", {"obj": message})
+    return render(
+        request,
+        "base/confirm_delete.html",
+        {
+            "obj": message,
+            "object_type": "comment",
+        },
+    )
 
 
 @login_required(login_url="/login/")

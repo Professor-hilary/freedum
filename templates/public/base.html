@@ -27,7 +27,7 @@
         <nav class="public-links" aria-label="Main navigation">
             <a href="{% url 'publishing:article-list' %}">Publications</a>
             <a href="{% url 'home' %}#editorial-areas">Editorial areas</a>
-            <a href="{% url 'workspace' %}">Community</a>
+            <a href="{% url 'community' %}">Community</a>
     
             <div class="public-account">
                 {% if request.user.is_authenticated %}
@@ -60,7 +60,7 @@
     
             <div class="footer-links">
                 <a href="{% url 'publishing:article-list' %}">Publications</a>
-                <a href="{% url 'workspace' %}">Community</a>
+                <a href="{% url 'community' %}">Community</a>
                 <a href="{% url 'login' %}">Sign in</a>
             </div>
     
