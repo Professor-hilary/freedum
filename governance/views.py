@@ -4,6 +4,8 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from organizations.models import Organization
+from organizations.services import decide_organization_verification
 from .forms import GovernanceAppointmentForm, GovernanceRevocationForm
 from .models import (
     ConflictOfInterest,
@@ -184,3 +186,65 @@ def audit_register(request):
             "selected_event_type": event_type,
         },
     )
+
+
+@login_required
+def organization_verification_queue(request):
+    _require_governance_role(request.user, GOVERNANCE_ADMIN)
+
+    pending_organizations = (
+        Organization.objects.filter(
+            verification_status=Organization.VerificationStatus.PENDING,
+        )
+        .select_related("created_by")
+        .prefetch_related(
+            "verification_events__actor",
+        )
+    )
+
+    return render(
+        request,
+        "governance/organization_verification.html",
+        {
+            "organizations": pending_organizations,
+            "pending_count": pending_organizations.count(),
+        },
+    )
+
+
+@login_required
+@require_POST
+def decide_organization_verification_view(request, organization_id):
+    _require_governance_role(request.user, GOVERNANCE_ADMIN)
+
+    organization = get_object_or_404(
+        Organization,
+        pk=organization_id,
+        verification_status=Organization.VerificationStatus.PENDING,
+    )
+
+    decision = request.POST.get("decision", "").strip()
+    notes = request.POST.get("notes", "").strip()
+
+    try:
+        decide_organization_verification(
+            organization=organization,
+            actor=request.user,
+            decision=decision,
+            notes=notes,
+        )
+    except (PermissionError, ValueError) as exc:
+        messages.error(request, str(exc))
+    else:
+        if decision == Organization.VerificationStatus.VERIFIED:
+            messages.success(
+                request,
+                f"{organization.name} has been verified.",
+            )
+        else:
+            messages.success(
+                request,
+                f"{organization.name}'s verification request was rejected.",
+            )
+
+    return redirect("governance:organization_verification")

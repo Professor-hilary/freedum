@@ -14,4 +14,14 @@ urlpatterns = [
         name="revoke_appointment",
     ),
     path("audit/", views.audit_register, name="audit_register"),
+    path(
+        "organizations/verification/",
+        views.organization_verification_queue,
+        name="organization_verification",
+    ),
+    path(
+        "organizations/<int:organization_id>/decide/",
+        views.decide_organization_verification_view,
+        name="decide_organization_verification",
+    ),
 ]

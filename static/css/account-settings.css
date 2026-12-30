@@ -206,6 +206,40 @@
     color: var(--fd-accent);
 }
 
+.account-signout {
+    margin-top: 42px;
+    padding: 24px;
+    border: 1px solid var(--fd-border);
+    border-radius: 9px;
+    background: var(--fd-surface);
+}
+
+.account-signout h2 {
+    color: var(--fd-brand);
+}
+
+.account-signout p {
+    color: var(--fd-text-muted);
+}
+
+.account-signout-button {
+    min-height: 42px;
+    padding: 9px 18px;
+    border: 1px solid #a33b3b;
+    border-radius: 6px;
+    background: transparent;
+    color: #a33b3b;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.account-signout-button:hover {
+    background: #a33b3b;
+    color: white;
+}
+
+
 @media (max-width: 520px) {
     .account-settings {
         margin-top: 38px;
@@ -224,3 +258,4 @@
         width: 100%;
     }
 }
+

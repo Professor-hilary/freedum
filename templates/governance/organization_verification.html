@@ -1,0 +1,124 @@
+{% extends "governance/base.html" %}
+
+{% block title %}Organization Verification | Freedum{% endblock %}
+
+{% block governance_content %}
+<section class="page-section">
+
+    <header class="page-header">
+        <p class="eyebrow">Institutional Governance</p>
+        <h1>Organization verification</h1>
+        <p>
+            Review organizational verification requests and record
+            institutional decisions.
+        </p>
+    </header>
+
+    {% if messages %}
+        {% for message in messages %}
+            <p class="notice">{{ message }}</p>
+        {% endfor %}
+    {% endif %}
+
+    <p>
+        <a href="{% url 'governance:dashboard' %}">
+            Governance dashboard
+        </a>
+    </p>
+
+    <section>
+        <h2>Pending requests ({{ pending_count }})</h2>
+
+        {% if organizations %}
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Organization</th>
+                            <th>Type</th>
+                            <th>Location</th>
+                            <th>Submitted by</th>
+                            <th>Request details</th>
+                            <th>Decision</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for organization in organizations %}
+                            <tr>
+                                <td>
+                                    <strong>{{ organization.name }}</strong>
+                                    <br>
+                                    <small>{{ organization.slug }}</small>
+                                </td>
+
+                                <td>
+                                    {{ organization.get_organization_type_display }}
+                                </td>
+
+                                <td>{{ organization.location|default:"—" }}</td>
+
+                                <td>{{ organization.created_by }}</td>
+
+                                <td>
+                                    {% for event in organization.verification_events.all %}
+                                        {% if event.new_status == "pending" %}
+                                            {{ event.notes|default:"No supporting notes supplied." }}
+                                        {% endif %}
+                                    {% empty %}
+                                        No request details.
+                                    {% endfor %}
+                                </td>
+
+                                <td>
+                                    <form
+                                        method="post"
+                                        action="{% url 'governance:decide_organization_verification' organization.pk %}"
+                                    >
+                                        {% csrf_token %}
+
+                                        <label for="notes-{{ organization.pk }}">
+                                            Decision notes
+                                        </label>
+
+                                        <textarea
+                                            name="notes"
+                                            id="notes-{{ organization.pk }}"
+                                            rows="3"
+                                            maxlength="5000"
+                                        ></textarea>
+
+                                        <div>
+                                            <button
+                                                type="submit"
+                                                name="decision"
+                                                value="verified"
+                                            >
+                                                Approve
+                                            </button>
+
+                                            <button
+                                                type="submit"
+                                                name="decision"
+                                                value="rejected"
+                                            >
+                                                Reject
+                                            </button>
+                                        </div>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p>
+                There are currently no pending organization verification
+                requests.
+            </p>
+        {% endif %}
+    </section>
+
+</section>
+{% endblock %}

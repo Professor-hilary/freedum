@@ -185,8 +185,21 @@ Manage your Freedum contributor profile and account information.
                     Save account information
                 </button>
             </div>
-
         </form>
+
+        <section class="account-signout">
+            <h2>Sign out</h2>
+            <p>End your current Freedum session on this device.</p>
+
+            <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="account-signout-button">
+                    Sign out
+                </button>
+            </form>
+        </section>
+
+    </section>
 
     </section>
 
