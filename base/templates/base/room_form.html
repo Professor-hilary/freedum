@@ -1,77 +1,140 @@
+
 {% extends "public/base.html" %}
+{% load static %}
 
 {% block title %}{{ page_title }} — Freedum{% endblock %}
 
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/notebooks.css' %}">
+{% endblock %}
+
 {% block content %}
-<section style="max-width: 720px; margin: 0 auto; padding: 48px 24px;">
+<section class="notebook-shell">
 
-    <p style="color: #64748b; font-size: .8rem; font-weight: 700;">
-        FREEDUM COMMUNITY
-    </p>
-
-    <h1>{{ page_title }}</h1>
-
-    <p style="color: #64748b;">
-        Create a space for ideas, questions and useful discussions.
-    </p>
-
-    <form method="post">
-        {% csrf_token %}
-
-        <div style="margin: 22px 0;">
-            <label for="notebook-topic">Notebook tag</label>
-            <input
-                id="notebook-topic"
-                type="text"
-                name="topic"
-                list="topic-list"
-                required
-                value="{{ room.topic.name|default:'' }}"
-                style="display: block; width: 100%; padding: 12px; margin-top: 7px;"
-            >
-
-            <datalist id="topic-list">
-                {% for topic in topics %}
-                    <option value="{{ topic.name }}">
-                {% endfor %}
-            </datalist>
+    <header class="notebook-heading">
+        <div>
+            <p class="notebook-eyebrow">Freedum notebook studio</p>
+            <h1>{{ page_title }}.</h1>
+            <p class="notebook-subtitle">
+                Give your ideas a home. Set a title, choose a topic,
+                and write something worth sharing.
+            </p>
         </div>
+    </header>
 
-        <div style="margin: 22px 0;">
-            <label for="notebook-name">Notebook title</label>
-            <input
-                id="notebook-name"
-                type="text"
-                name="name"
-                maxlength="200"
-                required
-                value="{{ room.name|default:'' }}"
-                style="display: block; width: 100%; padding: 12px; margin-top: 7px;"
-            >
-        </div>
+    <div class="notebook-pad-layout">
 
-        <div style="margin: 22px 0;">
-            <label for="notebook-description">Notebook description</label>
-            <textarea
-                id="notebook-description"
-                name="description"
-                rows="6"
-                style="display: block; width: 100%; padding: 12px; margin-top: 7px;"
-            >{{ room.description|default:'' }}</textarea>
-        </div>
+        <form method="post" class="notebook-pad">
+            {% csrf_token %}
 
-        <div style="display: flex; flex-wrap: wrap; gap: 12px;">
-            <button type="submit" class="public-action">
-                Save notebook
-            </button>
+            <div class="notebook-pad-header">
+                <span>New document · Freedum community</span>
+                <h2>Your notebook</h2>
+            </div>
 
-            {% if room %}
-                <a href="{% url 'room' room.pk %}">Cancel</a>
-            {% else %}
-                <a href="{% url 'community' %}">Cancel</a>
-            {% endif %}
-        </div>
-    </form>
+            <div class="notebook-pad-body">
+
+                <div class="notebook-field">
+                    <label for="notebook-name">Notebook title</label>
+                    <input
+                        id="notebook-name"
+                        type="text"
+                        name="name"
+                        maxlength="200"
+                        required
+                        autofocus
+                        placeholder="Give your notebook a clear title..."
+                        value="{{ room.name|default:'' }}"
+                    >
+                    <small class="notebook-field-hint">
+                        Choose a title that tells readers what this notebook is about.
+                    </small>
+                </div>
+
+                <div class="notebook-field">
+                    <label for="notebook-topic">Topic</label>
+                    <input
+                        id="notebook-topic"
+                        type="text"
+                        name="topic"
+                        list="topic-list"
+                        required
+                        placeholder="e.g. Engineering, Research, Ideas..."
+                        value="{{ room.topic.name|default:'' }}"
+                    >
+
+                    <datalist id="topic-list">
+                        {% for topic in topics %}
+                            <option value="{{ topic.name }}">
+                        {% endfor %}
+                    </datalist>
+
+                    <small class="notebook-field-hint">
+                        Select an existing topic or enter a new one.
+                    </small>
+                </div>
+
+                <div class="notebook-field">
+                    <label for="notebook-description">Your writing</label>
+                    <textarea
+                        id="notebook-description"
+                        name="description"
+                        rows="12"
+                        placeholder="Start writing here...
+
+What are you exploring?
+What have you discovered?
+What would you like others to discuss?"
+                    >{{ room.description|default:'' }}</textarea>
+
+                    <small class="notebook-field-hint">
+                        This is the opening content readers will see when they open your notebook.
+                    </small>
+                </div>
+
+                <div class="notebook-pad-actions">
+                    <button type="submit" class="notebook-button">
+                        {% if room %}Save changes{% else %}Create notebook{% endif %}
+                    </button>
+
+                    {% if room %}
+                        <a href="{% url 'room' room.pk %}"
+                           class="notebook-button notebook-button-secondary">
+                            Cancel
+                        </a>
+                    {% else %}
+                        <a href="{% url 'community' %}"
+                           class="notebook-button notebook-button-secondary">
+                            Cancel
+                        </a>
+                    {% endif %}
+                </div>
+
+            </div>
+        </form>
+
+        <aside class="notebook-pad-aside">
+            <p class="notebook-eyebrow">A few pointers</p>
+            <h3>Make it useful.</h3>
+
+            <p>
+                A good notebook gives people enough context to understand
+                the subject and contribute meaningfully.
+            </p>
+
+            <ul>
+                <li>Use a specific, descriptive title.</li>
+                <li>Choose the closest topic.</li>
+                <li>Explain the idea before inviting discussion.</li>
+                <li>Keep the conversation constructive.</li>
+            </ul>
+
+            <p>
+                Your notebook will be available in the public Community directory.
+            </p>
+        </aside>
+
+    </div>
 
 </section>
 {% endblock %}

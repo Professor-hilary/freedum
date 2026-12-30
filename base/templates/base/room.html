@@ -1,157 +1,192 @@
-{% extends "main.html" %} {% block content %}
-{% load icons %}
+
+{% extends "public/base.html" %}
 {% load static %}
 
-<style>
-    .room-container {
-        display: block
-    }
+{% block title %}{{ room.name }} — Freedum Notebook{% endblock %}
 
-    .participants{
-        display: none;
-    }
+{% block meta_description %}
+{{ room.description|truncatewords:25 }}
+{% endblock %}
 
-    .user-mgt {
-        flex-direction: column;
-        gap: 10px;
-    }
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/notebooks.css' %}">
+{% endblock %}
 
-    @media screen and (min-width: 768px) {
-        .room-container {
-            display: grid;
-            grid-template-columns: 3fr 1fr;
-            gap: 20px;
-        }
+{% block content %}
+<section class="notebook-shell">
 
-        .participants{
-            display: block;
-        }
+    <p class="notebook-eyebrow">
+        <a href="{% url 'community' %}">Community</a>
+        / Notebook
+    </p>
 
-        .user-mgt {
-            flex-direction: row;
-        }
-    }
-</style>
+    <div class="notebook-reading-layout">
 
-<div class="room-container container mt-5" style="position: relative">
-    <div style="padding: 0 10px">
-        <div class="mb-5 d-flex user-mgt" style="justify-content: space-between">
-            <div class="d-flex" style="gap: 10px;align-items: end;">
-                <div
-                    class="border boder-1"
-                    style="
-                        border-radius: 50%;
-                        overflow: hidden;
-                        object-fit: contain;
-                        height: fit-content;
-                        border-color: var(--card-border-color) !important;
-                    "
-                >
-                    <img
-                        src="{{room.host.avatar.url}}"
-                        alt=""
-                        style="width: 35px !important; height: 35px !important"
-                        srcset=""
-                        class=""
-                    />
-                </div>
-                <div class="d-flex flex-column">
-                    <span style="font-size: .9em; font-weight: bold;">Authored by @{{ room.host.username }}</span>
-                    <p class="m-0 p-0" style="font-size: .7em; font-style: italic;">{{ room.created|timesince}}</p>
-                </div>
-            </div>
-            {% if request.user == room.host %}
-            <div class="feed-actions m-0">
-                <a href="{% url 'update-room' room.id %}" class="edit"
-                    ><button class="btn btn-primary py-0 label" style="">
-                        <i class="fa fa-edit py-1" aria-hidden="true"></i>
-                    </button></a
-                >
-                <a
-                    href="{% url 'delete-room' room.id %}"
-                    class="delete text-danger"
-                    ><button class="btn btn-danger py-0 label" style="">
-                        <i class="fa fa-trash py-1" aria-hidden="true"></i>
-                    </button></a
-                >
-            </div>
-            {% endif %}
-        </div>
-        <h3>{{room.name}}</h3>
-        <p>{{room.description}}</p>
-        <span
-            class="px-2 py-1"
-            style="background-color: var(--tag-color); border-radius: 20px"
-            >#{{room.topic}}</span
-        >
+        <div>
+            <article class="notebook-document">
 
-        <div class="comment-wrapper mt-5">
-            <span class="" style="font-weight: bold">Comments</span>
-            <hr>
+                <header class="notebook-document-header">
 
-            {% if request.user.is_authenticated %}
-            <div class="comment-form">
-                <form action="" method="post">
-                    {% csrf_token %}
-                    <textarea
-                        class="form-control"
-                        aria-label="With textarea"
-                        placeholder="Write you comment here..."
-                        rows="4"
-                        style="
-                            resize: none;
-                            background-color: var(--comment-box);
-                            color: var(--comment-box-text);
-                            border-color: var(--card-border-color);
-                        "
-                        name="body"
-                    ></textarea>
-                    <button type="submit" class="btn btn-outline-primary my-3">
-                        comment
-                    </button>
-                </form>
-            </div>
-            
-            {% endif %} {% for message in room_messages %}
-            <div class="pl-3 pt-2" style="background-color: var(--comment-box);border-left: 3px solid gray;">
-                <div class="d-flex justify-content-between align-items-center pr-2">
-                    <small
-                    >@{{message.user.username}} {{message.created|timesince}} ago</small
-                    >
-                    {% if request.user == message.user %}
-                    <a href="{% url 'delete-message' message.id %}"><i class="fas fa-trash-alt text-danger pr-1" aria-hidden="true" style="font-size: .9em;"></i></a>
+                    <span class="notebook-tag">
+                        {{ room.topic.name|default:"General" }}
+                    </span>
+
+                    <h1>{{ room.name }}</h1>
+
+                    <p class="notebook-byline">
+                        {% if room.host %}
+                            Written by
+                            <strong>{{ room.host.name|default:room.host.username }}</strong>
+                        {% else %}
+                            Written by a Freedum contributor
+                        {% endif %}
+                        · {{ room.created|date:"d M Y" }}
+                        · Updated {{ room.updated|timesince }} ago
+                    </p>
+
+                    {% if request.user == room.host %}
+                        <div class="notebook-owner-actions">
+                            <a href="{% url 'update-room' room.pk %}"
+                               class="notebook-button notebook-button-secondary">
+                                Edit notebook
+                            </a>
+
+                            <a href="{% url 'delete-room' room.pk %}"
+                               class="notebook-button notebook-button-danger">
+                                Delete notebook
+                            </a>
+                        </div>
                     {% endif %}
+
+                </header>
+
+                <div class="notebook-document-description">{{ room.description|default:"This notebook has not been given an opening description yet." }}</div>
+
+            </article>
+
+            <section class="notebook-discussion">
+
+                <div class="notebook-discussion-heading">
+                    <h2>Discussion</h2>
+                    <span class="notebook-byline">
+                        {{ room_messages|length }} contribution{{ room_messages|length|pluralize }}
+                    </span>
                 </div>
-                <hr class="mr-2">
-                <p>{{message.body}}</p>
-                <hr>
-            </div>
+
+                {% if request.user.is_authenticated %}
+                    <form method="post" class="notebook-comment-form">
+                        {% csrf_token %}
+
+                        <label for="notebook-comment"
+                               class="notebook-field">
+                            <strong>Join the conversation</strong>
+                        </label>
+
+                        <textarea
+                            id="notebook-comment"
+                            name="body"
+                            placeholder="Share a thought, question or useful contribution..."
+                            required
+                        ></textarea>
+
+                        <button type="submit" class="notebook-button">
+                            Post contribution
+                        </button>
+                    </form>
+                {% else %}
+                    <div class="notebook-signin-note">
+                        <p>Want to contribute to this notebook?</p>
+                        <a href="{% url 'login' %}">Sign in</a>
+                        or
+                        <a href="{% url 'register' %}">create an account</a>.
+                    </div>
+                {% endif %}
+
+                {% for message in room_messages %}
+                    <article class="notebook-comment">
+
+                        <header class="notebook-comment-header">
+                            <div>
+                                <strong>
+                                    {{ message.user.name|default:message.user.username }}
+                                </strong>
+                                <time>{{ message.created|timesince }} ago</time>
+                            </div>
+
+                            {% if request.user == message.user %}
+                                <a class="notebook-comment-delete"
+                                   href="{% url 'delete-message' message.pk %}">
+                                    Delete
+                                </a>
+                            {% endif %}
+                        </header>
+
+                        <p class="notebook-comment-body">{{ message.body }}</p>
+
+                    </article>
+                {% empty %}
+                    <div class="notebook-empty">
+                        <h2>Start the discussion.</h2>
+                        <p>No contributions have been posted yet.</p>
+                    </div>
+                {% endfor %}
+
+            </section>
+        </div>
+
+        <aside class="notebook-side-panel">
+            <h2>Notebook participants</h2>
+
+            {% if room.host %}
+                <div class="notebook-participant">
+                    <span class="notebook-avatar">
+                        {{ room.host.name|default:room.host.username|first|upper }}
+                    </span>
+
+                    <div>
+                        <strong>
+                            {{ room.host.name|default:room.host.username }}
+                        </strong>
+                        <small>Notebook author</small>
+                    </div>
+                </div>
+            {% endif %}
+
+            {% for participant in participants %}
+                {% if participant != room.host %}
+                    <div class="notebook-participant">
+                        <span class="notebook-avatar">
+                            {{ participant.name|default:participant.username|first|upper }}
+                        </span>
+
+                        <div>
+                            <strong>
+                                {{ participant.name|default:participant.username }}
+                            </strong>
+                            <small>Contributor</small>
+                        </div>
+                    </div>
+                {% endif %}
+            {% empty %}
+                <p class="notebook-byline">
+                    No other participants yet.
+                </p>
             {% endfor %}
-        </div>
+
+            <hr style="border: 0; border-top: 1px solid var(--fd-border); margin: 22px 0;">
+
+            <p class="notebook-byline">
+                Created {{ room.created|date:"d M Y" }}
+            </p>
+
+            <a href="{% url 'community' %}"
+               class="notebook-button notebook-button-secondary"
+               style="width: 100%; box-sizing: border-box;">
+                Back to Community
+            </a>
+        </aside>
+
     </div>
 
-    <div style="padding: 0 10px" class="participants">
-        <h3>Participants</h3>
-        <hr>
-        {% for user in participants %}
-        <div class="d-flex mb-3" style="gap: 10px;">
-            <div class="profile-pic border" style="width: 35px;height: 35px; border-radius: 50%;overflow: hidden; border-color: var(--search-border) !important;">
-                <img
-                src="{{user.avatar.url}}"
-                alt=""
-                style="width: 100%;height: 100%;"
-                srcset=""
-                class=""
-            />
-            </div>
-            <div class="d-flex flex-column justify-content-around" style="gap: 0;">
-                <a class="m-0" style="line-height: 0" href="{% url 'user-profile' user.id %}">@{{user.username}}</a>
-                <p class="m-0" style="line-height: 0; font-size: .6em">{{user.name}}</p>
-            </div>
-            
-        </div>
-        {% endfor %}
-    </div>
-</div>
-
-{% endblock content %}
+</section>
+{% endblock %}
