@@ -101,9 +101,13 @@ def registerPage(request):
 def community(request):
     search_query = request.GET.get("q", "").strip()
 
-    faculties = NotebookFaculty.objects.filter(is_active=True).annotate(
-        subject_count=Count("topics", distinct=True),
-        notebook_count=Count("topics__room", distinct=True),
+    faculties = (
+        NotebookFaculty.objects.filter(is_active=True)
+        .annotate(
+            subject_count=Count("topics", distinct=True),
+            notebook_count=Count("topics__room", distinct=True),
+        )
+        .order_by("display_order", "name", "pk")
     )
 
     if search_query:
@@ -145,7 +149,7 @@ def faculty_detail(request, slug):
 
     topics = faculty.topics.annotate(
         page_count=Count("room", distinct=True),
-    )
+    ).order_by("name", "pk")
 
     if search_query:
         topics = topics.filter(
@@ -626,6 +630,7 @@ def updateUser(request):
 #     q = request.GET.get("q") if request.GET.get("q") != None else ""
 #     topics = Topic.objects.filter(name__icontains=q)
 #     return render(request, "base/topics.html", {"topics": topics})
+
 
 def topicsPage(request):
     return redirect("community")

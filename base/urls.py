@@ -16,7 +16,6 @@ urlpatterns = [
     path("room/<str:pk>/", views.room, name="room"),
     path("profile/<str:pk>/", views.userProfile, name="user-profile"),
     path("community/", views.community, name="community"),
-    path("community/", views.community, name="community"),
     path(
         "community/faculty/<slug:slug>/",
         views.faculty_detail,

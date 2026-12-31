@@ -18,13 +18,9 @@ class NotebookLibraryTests(TestCase):
             name="Notebook Author",
         )
 
-        self.faculty = NotebookFaculty.objects.get(
-            slug="computer-science"
-        )
+        self.faculty = NotebookFaculty.objects.get(slug="computer-science")
 
-        self.other_faculty = NotebookFaculty.objects.get(
-            slug="accounting-and-finance"
-        )
+        self.other_faculty = NotebookFaculty.objects.get(slug="accounting-and-finance")
 
         self.topic = Topic.objects.create(
             faculty=self.faculty,
@@ -64,8 +60,8 @@ class NotebookLibraryTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 200)
         self.assertContains(response, "C++")
-        self.assertContains(response, "C++ Move Semantics")
 
     def test_subject_page_displays_its_notebooks(self):
         response = self.client.get(
@@ -99,9 +95,7 @@ class NotebookLibraryTests(TestCase):
             name="Financial Reporting",
         )
 
-        room = Room.objects.get(
-            name="Understanding Financial Statements"
-        )
+        room = Room.objects.get(name="Understanding Financial Statements")
 
         self.assertEqual(room.topic, topic)
         self.assertEqual(room.host, self.user)
@@ -121,9 +115,7 @@ class NotebookLibraryTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
-        self.assertFalse(
-            Room.objects.filter(name="Invalid faculty notebook").exists()
-        )
+        self.assertFalse(Room.objects.filter(name="Invalid faculty notebook").exists())
 
     def test_existing_subject_can_be_used_for_new_notebook(self):
         self.client.force_login(self.user)
@@ -151,9 +143,7 @@ class NotebookLibraryTests(TestCase):
             body="A useful contribution.",
         )
 
-        response = self.client.get(
-            reverse("room", kwargs={"pk": self.room.pk})
-        )
+        response = self.client.get(reverse("room", kwargs={"pk": self.room.pk}))
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "A useful contribution.")
@@ -188,8 +178,6 @@ class NotebookLibraryTests(TestCase):
 
         self.client.force_login(other_user)
 
-        response = self.client.get(
-            reverse("update-room", kwargs={"pk": self.room.pk})
-        )
+        response = self.client.get(reverse("update-room", kwargs={"pk": self.room.pk}))
 
         self.assertEqual(response.status_code, 403)

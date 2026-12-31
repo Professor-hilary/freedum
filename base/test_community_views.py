@@ -27,11 +27,14 @@ class CommunityNotebookViewTests(TestCase):
         )
 
     def test_community_directory_is_public(self):
-        response = self.client.get(reverse("community"))
+        response = self.client.get(
+            reverse("community"),
+            {"q": self.topic.faculty.name},
+        )
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "base/community.html")
-        self.assertContains(response, "Embedded Systems")
+        self.assertContains(response, self.topic.faculty.name)
 
     def test_community_search_matches_topic(self):
         response = self.client.get(
@@ -40,7 +43,7 @@ class CommunityNotebookViewTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Embedded Systems")
+        self.assertContains(response, self.topic.faculty.name)
 
     def test_workspace_remains_authentication_protected(self):
         response = self.client.get(reverse("workspace"))
@@ -61,7 +64,9 @@ class CommunityNotebookViewTests(TestCase):
         response = self.client.post(
             reverse("create-room"),
             {
-                "topic": "Research",
+                "faculty": self.topic.faculty.pk,
+                "topic_id": self.topic.pk,
+                "new_topic": "",
                 "name": "Research Notebook",
                 "description": "Research notes.",
             },
@@ -76,12 +81,10 @@ class CommunityNotebookViewTests(TestCase):
         )
 
     def test_notebook_detail_is_public(self):
-        response = self.client.get(
-            reverse("room", kwargs={"pk": self.room.pk})
-        )
+        response = self.client.get(reverse("room", kwargs={"pk": self.room.pk}))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Embedded Systems")
+        self.assertContains(response, self.topic.faculty.name)
 
     def test_anonymous_user_cannot_comment(self):
         response = self.client.post(
@@ -126,9 +129,7 @@ class CommunityNotebookViewTests(TestCase):
     def test_notebook_owner_can_edit_notebook(self):
         self.client.force_login(self.user)
 
-        response = self.client.get(
-            reverse("update-room", kwargs={"pk": self.room.pk})
-        )
+        response = self.client.get(reverse("update-room", kwargs={"pk": self.room.pk}))
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "base/room_form.html")
@@ -136,9 +137,7 @@ class CommunityNotebookViewTests(TestCase):
     def test_notebook_owner_can_delete_notebook(self):
         self.client.force_login(self.user)
 
-        response = self.client.post(
-            reverse("delete-room", kwargs={"pk": self.room.pk})
-        )
+        response = self.client.post(reverse("delete-room", kwargs={"pk": self.room.pk}))
 
         self.assertRedirects(response, reverse("community"))
         self.assertFalse(Room.objects.filter(pk=self.room.pk).exists())
