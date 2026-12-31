@@ -1,5 +1,9 @@
 import { wrapIn } from "prosemirror-commands";
 import {
+    looksLikeMarkdown,
+    normalizeMarkdownSource,
+} from "./markdown.js";
+import {
     wrapInList,
     liftListItem,
     splitListItem,
@@ -150,14 +154,14 @@ function syncSource(root, textarea, view) {
     return markdown;
 }
 
-function scheduleDerivedStateSync(root, textarea, view) {
-    window.clearTimeout(derivedStateTimer);
-
-    derivedStateTimer = window.setTimeout(() => {
-        derivedStateTimer = null;
-        syncSource(root, textarea, view);
-    }, 350);
-}
+// function scheduleDerivedStateSync(root, textarea, view) {
+//     window.clearTimeout(derivedStateTimer);
+// 
+//     derivedStateTimer = window.setTimeout(() => {
+//         derivedStateTimer = null;
+//         syncSource(root, textarea, view);
+//     }, 350);
+// }
 
 export function mountFreedumEditor(root) {
     const textarea = root.querySelector("[data-editor-source]");
@@ -173,6 +177,15 @@ export function mountFreedumEditor(root) {
     let currentMode = "write";
     let savedSelection = null;
     let derivedStateTimer = null;
+
+    function scheduleDerivedStateSync() {
+        window.clearTimeout(derivedStateTimer);
+    
+        derivedStateTimer = window.setTimeout(() => {
+            derivedStateTimer = null;
+            syncSource(root, textarea, view);
+        }, 350);
+    }
 
     const linkPanel = root.querySelector("[data-editor-link-panel]");
     const linkInput = root.querySelector("[data-editor-link-url]");
@@ -190,6 +203,36 @@ export function mountFreedumEditor(root) {
         ],
     });
 
+    function handleMarkdownPaste(editorView, event) {
+        const source = event.clipboardData?.getData("text/plain");
+    
+        if (!source || !looksLikeMarkdown(source)) {
+            return false;
+        }
+    
+        const normalized = normalizeMarkdownSource(source);
+    
+        let parsed;
+    
+        try {
+            parsed = defaultMarkdownParser.parse(normalized);
+        } catch {
+            return false;
+        }
+    
+        if (!parsed || parsed.content.size === 0) {
+            return false;
+        }
+    
+        const transaction = editorView.state.tr
+            .replaceSelection(parsed.slice(0))
+            .scrollIntoView();
+    
+        editorView.dispatch(transaction);
+    
+        return true;
+    }
+
     const view = new EditorView(surface, {
         state,
 
@@ -199,7 +242,7 @@ export function mountFreedumEditor(root) {
         
             if (transaction.docChanged) {
                 dirty = true;
-                scheduleDerivedStateSync(root, textarea, view);
+                scheduleDerivedStateSync();
             }
         
             if (
@@ -218,6 +261,8 @@ export function mountFreedumEditor(root) {
             "aria-label": "Article body",
             spellcheck: "true",
         },
+
+        handlePaste: handleMarkdownPaste,
     });
 
     function dispatch(command) {

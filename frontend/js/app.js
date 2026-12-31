@@ -2,28 +2,23 @@ import htmx from "htmx.org";
 import Alpine from "alpinejs";
 import MarkdownIt from "markdown-it";
 import DOMPurify from "dompurify";
+import katex from "katex";
+import texmath from "markdown-it-texmath";
 
 import { mountFreedumEditor } from "./editor.js";
+import { normalizeMarkdownSource } from "./markdown.js";
 
 // --------------------------------------------------
 // Global integrations
 // --------------------------------------------------
 
-// HTMX
 window.htmx = htmx;
-
-// Alpine.js
 window.Alpine = Alpine;
-
+window.katex = katex;
 
 // --------------------------------------------------
-// Shared Markdown renderer
+// Shared Markdown and mathematics renderer
 // --------------------------------------------------
-//
-// Raw HTML is deliberately disabled. DOMPurify remains
-// the final sanitisation layer before rendered markup
-// is inserted into the page.
-//
 
 const markdown = new MarkdownIt({
     html: false,
@@ -33,31 +28,44 @@ const markdown = new MarkdownIt({
     xhtmlOut: false,
 });
 
-function sanitiseMarkdown(source) {
-    const rendered = markdown.render(String(source ?? ""));
+markdown.use(texmath, {
+    engine: katex,
+    delimiters: "dollars",
+    katexOptions: {
+        throwOnError: false,
+        strict: "warn",
+        trust: false,
+        output: "htmlAndMathml",
+    },
+});
 
+function sanitiseHtml(rendered) {
     return DOMPurify.sanitize(rendered, {
         USE_PROFILES: {
             html: true,
+            mathMl: true,
         },
     });
 }
 
-function sanitiseInlineMarkdown(source) {
-    const rendered = markdown.renderInline(String(source ?? ""));
+function sanitiseMarkdown(source) {
+    const normalized = normalizeMarkdownSource(source);
+    const rendered = markdown.render(normalized);
 
-    return DOMPurify.sanitize(rendered, {
-        USE_PROFILES: {
-            html: true,
-        },
-    });
+    return sanitiseHtml(rendered);
+}
+
+function sanitiseInlineMarkdown(source) {
+    const normalized = normalizeMarkdownSource(source);
+    const rendered = markdown.renderInline(normalized);
+
+    return sanitiseHtml(rendered);
 }
 
 window.FreedumMarkdown = Object.freeze({
     render: sanitiseMarkdown,
     renderInline: sanitiseInlineMarkdown,
 });
-
 
 // --------------------------------------------------
 // Markdown content rendering
@@ -66,7 +74,6 @@ window.FreedumMarkdown = Object.freeze({
 function renderMarkdownContent(root = document) {
     const elements = [];
 
-    // Include the root itself if it is a Markdown element.
     if (
         root instanceof Element &&
         root.matches("[data-markdown-content]")
@@ -74,13 +81,11 @@ function renderMarkdownContent(root = document) {
         elements.push(root);
     }
 
-    // Include Markdown elements nested inside the root.
     elements.push(
-        ...root.querySelectorAll("[data-markdown-content]")
+        ...root.querySelectorAll("[data-markdown-content]"),
     );
 
     elements.forEach((element) => {
-        // Avoid rendering the same element more than once.
         if (element.dataset.markdownRendered === "true") {
             return;
         }
@@ -91,7 +96,6 @@ function renderMarkdownContent(root = document) {
         element.dataset.markdownRendered = "true";
     });
 }
-
 
 // --------------------------------------------------
 // Freedum writing editor integration
@@ -108,7 +112,7 @@ function mountWritingEditors(root = document) {
     }
 
     editors.push(
-        ...root.querySelectorAll("[data-freedum-editor]")
+        ...root.querySelectorAll("[data-freedum-editor]"),
     );
 
     editors.forEach((editorRoot) => {
@@ -120,14 +124,12 @@ function mountWritingEditors(root = document) {
     });
 }
 
-
 // --------------------------------------------------
 // Initial page integrations
 // --------------------------------------------------
 
 renderMarkdownContent();
 mountWritingEditors();
-
 
 // --------------------------------------------------
 // HTMX dynamic content integrations
@@ -138,72 +140,8 @@ document.body.addEventListener("htmx:afterSwap", (event) => {
     mountWritingEditors(event.target);
 });
 
-
 // --------------------------------------------------
 // Start Alpine.js
 // --------------------------------------------------
 
 Alpine.start();
-
-
-// // Shared Markdown renderer.
-// //
-// // Raw HTML is deliberately disabled. DOMPurify remains the final
-// // sanitisation layer before rendered markup is inserted into the page.
-// const markdown = new MarkdownIt({
-//     html: false,
-//     linkify: true,
-//     typographer: true,
-//     breaks: false,
-//     xhtmlOut: false,
-// });
-// 
-// function sanitiseMarkdown(source) {
-//     const rendered = markdown.render(String(source ?? ""));
-// 
-//     return DOMPurify.sanitize(rendered, {
-//         USE_PROFILES: {
-//             html: true,
-//         },
-//     });
-// }
-// 
-// function sanitiseInlineMarkdown(source) {
-//     const rendered = markdown.renderInline(String(source ?? ""));
-// 
-//     return DOMPurify.sanitize(rendered, {
-//         USE_PROFILES: {
-//             html: true,
-//         },
-//     });
-// }
-// 
-// window.FreedumMarkdown = Object.freeze({
-//     render: sanitiseMarkdown,
-//     renderInline: sanitiseInlineMarkdown,
-// });
-// 
-// // Render source text into the shared Markdown presentation.
-// function renderMarkdownContent(root = document) {
-//     const elements = [];
-// 
-//     if (
-//         root instanceof Element &&
-//         root.matches("[data-markdown-content]")
-//     ) {
-//         elements.push(root);
-//     }
-// 
-//     elements.push(...root.querySelectorAll("[data-markdown-content]"));
-// 
-//     elements.forEach((element) => {
-//         if (element.dataset.markdownRendered === "true") {
-//             return;
-//         }
-// 
-//         const source = element.textContent ?? "";
-// 
-//         element.innerHTML = window.FreedumMarkdown.render(source);
-//         element.dataset.markdownRendered = "true";
-//     });
-// }
