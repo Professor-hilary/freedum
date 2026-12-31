@@ -27,9 +27,23 @@
 
                 <header class="notebook-document-header">
 
-                    <span class="notebook-tag">
-                        {{ room.topic.name|default:"General" }}
-                    </span>
+                    <!-- <span class="notebook-tag"> -->
+                    <!--     {{ room.topic.name|default:"General" }} -->
+                    <!-- </span> -->
+
+                    <div class="notebook-document-taxonomy">
+                        {% if room.topic %}
+                            <a href="{% url 'faculty-detail' room.topic.faculty.slug %}">
+                                {{ room.topic.faculty.name }}
+                            </a>
+                            <span>/</span>
+                            <a href="{% url 'topic-detail' room.topic.pk %}">
+                                {{ room.topic.name }}
+                            </a>
+                        {% else %}
+                            <span class="notebook-tag">General</span>
+                        {% endif %}
+                    </div>
 
                     <h1>{{ room.name }}</h1>
 
@@ -60,7 +74,9 @@
 
                 </header>
 
-                <div class="notebook-document-description">{{ room.description|default:"This notebook has not been given an opening description yet." }}</div>
+                <div class="notebook-document-description">
+                    {{ room.description|default:"This notebook has not been given an opening description yet." }}
+                </div>
 
             </article>
 

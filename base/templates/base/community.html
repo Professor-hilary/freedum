@@ -1,11 +1,10 @@
-
 {% extends "public/base.html" %}
 {% load static %}
 
-{% block title %}Community — Freedum{% endblock %}
+{% block title %}Knowledge Library — Freedum{% endblock %}
 
 {% block meta_description %}
-Explore public Freedum notebooks and join conversations across topics.
+Explore Freedum's knowledge library by academic faculty, subject and notebook.
 {% endblock %}
 
 {% block extra_head %}
@@ -17,11 +16,11 @@ Explore public Freedum notebooks and join conversations across topics.
 
     <header class="notebook-heading">
         <div>
-            <p class="notebook-eyebrow">Freedum community</p>
-            <h1>Explore notebooks.</h1>
+            <p class="notebook-eyebrow">Freedum knowledge library</p>
+            <h1>Explore knowledge.</h1>
             <p class="notebook-subtitle">
-                A place for ideas, questions, experiments and useful discussions.
-                Explore what others are working on.
+                Browse academic disciplines, discover subjects and explore
+                focused notebooks contributed by the Freedum community.
             </p>
         </div>
 
@@ -36,58 +35,70 @@ Explore public Freedum notebooks and join conversations across topics.
         {% endif %}
     </header>
 
+    <div class="notebook-library-stats">
+        <div>
+            <strong>{{ faculty_count }}</strong>
+            <span>Faculties</span>
+        </div>
+        <div>
+            <strong>{{ subject_count }}</strong>
+            <span>Subjects</span>
+        </div>
+        <div>
+            <strong>{{ notebook_count }}</strong>
+            <span>Notebooks</span>
+        </div>
+    </div>
+
     <form method="get" action="{% url 'community' %}" class="notebook-search">
         <input
             type="search"
             name="q"
             value="{{ search_query }}"
-            placeholder="Search notebooks, topics or contributors..."
-            aria-label="Search notebooks"
+            placeholder="Search faculties, subjects or notebooks..."
+            aria-label="Search the knowledge library"
         >
         <button type="submit" class="notebook-button">Search</button>
     </form>
 
     <div class="notebook-directory-meta">
-        <span>{{ room_count }} notebook{{ room_count|pluralize }}</span>
+        <span>Academic faculties</span>
         {% if search_query %}
             <span>Results for “{{ search_query }}”</span>
         {% endif %}
     </div>
 
-    {% if rooms %}
+    {% if faculties %}
         <div class="notebook-grid">
-            {% for room in rooms %}
-                <article class="notebook-card">
+            {% for faculty in faculties %}
+                <article class="notebook-card notebook-faculty-card">
 
                     <div class="notebook-card-top">
-                        <span class="notebook-tag">
-                            {{ room.topic.name|default:"General" }}
-                        </span>
+                        <span class="notebook-tag">Faculty</span>
                     </div>
 
                     <h2>
-                        <a href="{% url 'room' room.pk %}">
-                            {{ room.name }}
+                        <a href="{% url 'faculty-detail' faculty.slug %}">
+                            {{ faculty.name }}
                         </a>
                     </h2>
 
                     <p class="notebook-card-description">
-                        {{ room.description|default:"A Freedum community notebook."|truncatewords:30 }}
+                        {{ faculty.description|default:"Explore subjects and knowledge contributed within this academic discipline."|truncatewords:28 }}
                     </p>
 
-                    <footer class="notebook-card-footer">
-                        <span>
-                            {% if room.host %}
-                                {{ room.host.name|default:room.host.username }}
-                            {% else %}
-                                Freedum contributor
-                            {% endif %}
-                            · {{ room.created|date:"d M Y" }}
-                        </span>
+                    <div class="notebook-faculty-counts">
+                        <span>{{ faculty.subject_count }} subject{{ faculty.subject_count|pluralize }}</span>
+                        <span>{{ faculty.notebook_count }} notebook{{ faculty.notebook_count|pluralize }}</span>
+                    </div>
 
-                        <a class="notebook-card-open"
-                           href="{% url 'room' room.pk %}">
-                            Open →
+                    <footer class="notebook-card-footer">
+                        <span>Knowledge library</span>
+                        <a
+                            class="notebook-card-open"
+                            href="{% url 'faculty-detail' faculty.slug %}"
+                        >
+                            Explore →
                         </a>
                     </footer>
 
@@ -96,13 +107,11 @@ Explore public Freedum notebooks and join conversations across topics.
         </div>
 
         {% if page_obj.has_other_pages %}
-            <nav class="notebook-pagination" aria-label="Notebook pages">
+            <nav class="notebook-pagination" aria-label="Faculty pages">
                 {% if page_obj.has_previous %}
                     <a href="?q={{ search_query|urlencode }}&page={{ page_obj.previous_page_number }}">
                         ← Previous
                     </a>
-                {% else %}
-                    <span></span>
                 {% endif %}
 
                 <span>
@@ -119,21 +128,8 @@ Explore public Freedum notebooks and join conversations across topics.
 
     {% else %}
         <div class="notebook-empty">
-            <p class="notebook-eyebrow">Nothing here yet</p>
-            <h2>No notebooks found.</h2>
-            <p>
-                {% if search_query %}
-                    Try another search term.
-                {% else %}
-                    Be the first to start a conversation.
-                {% endif %}
-            </p>
-
-            {% if request.user.is_authenticated %}
-                <a href="{% url 'create-room' %}" class="notebook-button">
-                    Create the first notebook
-                </a>
-            {% endif %}
+            <h2>No faculties found.</h2>
+            <p>Try a different search term.</p>
         </div>
     {% endif %}
 

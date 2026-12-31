@@ -16,6 +16,17 @@ urlpatterns = [
     path("room/<str:pk>/", views.room, name="room"),
     path("profile/<str:pk>/", views.userProfile, name="user-profile"),
     path("community/", views.community, name="community"),
+    path("community/", views.community, name="community"),
+    path(
+        "community/faculty/<slug:slug>/",
+        views.faculty_detail,
+        name="faculty-detail",
+    ),
+    path(
+        "community/subject/<int:pk>/",
+        views.topic_detail,
+        name="topic-detail",
+    ),
     path("create-room/", views.createRoom, name="create-room"),
     path("update-room/<str:pk>/", views.updateRoom, name="update-room"),
     path("delete-room/<str:pk>/", views.deleteRoom, name="delete-room"),

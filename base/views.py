@@ -14,6 +14,7 @@ from governance.models import GovernanceAssignment
 from organizations.models import Membership
 from publishing.models import Article, EditorialAssignment
 from publishing.queries import contributor_articles, editorial_articles
+from taxonomy.models import NotebookFaculty
 from .models import Room, Topic, Message, User
 from .forms import RoomForm, NewUserCreationForm, LoginForm
 
@@ -100,30 +101,112 @@ def registerPage(request):
 def community(request):
     search_query = request.GET.get("q", "").strip()
 
-    rooms = Room.objects.select_related(
-        "host",
-        "topic",
+    faculties = NotebookFaculty.objects.filter(is_active=True).annotate(
+        subject_count=Count("topics", distinct=True),
+        notebook_count=Count("topics__room", distinct=True),
     )
 
     if search_query:
-        rooms = rooms.filter(
+        faculties = faculties.filter(
             Q(name__icontains=search_query)
             | Q(description__icontains=search_query)
-            | Q(topic__name__icontains=search_query)
-            | Q(host__username__icontains=search_query)
-        )
+            | Q(topics__name__icontains=search_query)
+            | Q(topics__room__name__icontains=search_query)
+            | Q(topics__room__description__icontains=search_query)
+        ).distinct()
 
-    paginator = Paginator(rooms.order_by("-created"), 12)
+    paginator = Paginator(faculties, 12)
     page_obj = paginator.get_page(request.GET.get("page"))
 
     return render(
         request,
         "base/community.html",
         {
+            "faculties": page_obj,
+            "page_obj": page_obj,
+            "search_query": search_query,
+            "faculty_count": paginator.count,
+            "subject_count": Topic.objects.filter(faculty__is_active=True).count(),
+            "notebook_count": Room.objects.filter(
+                topic__faculty__is_active=True
+            ).count(),
+        },
+    )
+
+
+def faculty_detail(request, slug):
+    faculty = get_object_or_404(
+        NotebookFaculty,
+        slug=slug,
+        is_active=True,
+    )
+
+    search_query = request.GET.get("q", "").strip()
+
+    topics = faculty.topics.annotate(
+        page_count=Count("room", distinct=True),
+    )
+
+    if search_query:
+        topics = topics.filter(
+            Q(name__icontains=search_query)
+            | Q(room__name__icontains=search_query)
+            | Q(room__description__icontains=search_query)
+        ).distinct()
+
+    paginator = Paginator(topics, 12)
+    page_obj = paginator.get_page(request.GET.get("page"))
+
+    return render(
+        request,
+        "base/faculty_detail.html",
+        {
+            "faculty": faculty,
+            "topics": page_obj,
+            "page_obj": page_obj,
+            "search_query": search_query,
+            "subject_count": paginator.count,
+            "notebook_count": faculty.topics.aggregate(
+                total=Count("room", distinct=True)
+            )["total"],
+        },
+    )
+
+
+def topic_detail(request, pk):
+    topic = get_object_or_404(
+        Topic.objects.select_related("faculty"),
+        pk=pk,
+        faculty__is_active=True,
+    )
+
+    search_query = request.GET.get("q", "").strip()
+
+    rooms = topic.room_set.select_related(
+        "host",
+        "topic",
+        "topic__faculty",
+    )
+
+    if search_query:
+        rooms = rooms.filter(
+            Q(name__icontains=search_query)
+            | Q(description__icontains=search_query)
+            | Q(host__username__icontains=search_query)
+        )
+
+    paginator = Paginator(rooms, 12)
+    page_obj = paginator.get_page(request.GET.get("page"))
+
+    return render(
+        request,
+        "base/topic_detail.html",
+        {
+            "topic": topic,
             "rooms": page_obj,
             "page_obj": page_obj,
             "search_query": search_query,
-            "room_count": paginator.count,
+            "notebook_count": paginator.count,
         },
     )
 
@@ -298,20 +381,68 @@ def userProfile(request, pk):
 
 @login_required(login_url="/login/")
 def createRoom(request):
-    topics = Topic.objects.order_by("name")
+    faculties = NotebookFaculty.objects.filter(is_active=True).order_by(
+        "display_order", "name"
+    )
+
+    topics = (
+        Topic.objects.select_related("faculty")
+        .filter(faculty__is_active=True)
+        .order_by("faculty__display_order", "name")
+    )
+
+    selected_faculty = request.POST.get("faculty") or ""
+    selected_topic = request.POST.get("topic_id") or ""
 
     if request.method == "POST":
-        topic_name = request.POST.get("topic", "").strip()
+        faculty_id = request.POST.get("faculty", "").strip()
+        topic_id = request.POST.get("topic_id", "").strip()
+        new_topic_name = request.POST.get("new_topic", "").strip()
         name = request.POST.get("name", "").strip()
         description = request.POST.get("description", "").strip()
 
-        if not topic_name or not name:
+        if not name:
+            messages.error(request, "A notebook title is required.")
+
+        elif not faculty_id:
+            messages.error(request, "Choose a faculty for this notebook.")
+
+        elif topic_id and new_topic_name:
             messages.error(
                 request,
-                "A notebook title and tag are required.",
+                "Choose an existing subject or enter a new subject, not both.",
             )
+
+        elif not topic_id and not new_topic_name:
+            messages.error(
+                request,
+                "Choose an existing subject or create a new one.",
+            )
+
         else:
-            topic, _ = Topic.objects.get_or_create(name=topic_name)
+            faculty = get_object_or_404(
+                NotebookFaculty,
+                pk=faculty_id,
+                is_active=True,
+            )
+
+            if topic_id:
+                topic = get_object_or_404(
+                    Topic,
+                    pk=topic_id,
+                    faculty=faculty,
+                )
+            else:
+                topic = Topic.objects.filter(
+                    faculty=faculty,
+                    name__iexact=new_topic_name,
+                ).first()
+
+                if topic is None:
+                    topic = Topic.objects.create(
+                        faculty=faculty,
+                        name=new_topic_name,
+                    )
 
             room = Room.objects.create(
                 host=request.user,
@@ -327,7 +458,10 @@ def createRoom(request):
         request,
         "base/room_form.html",
         {
+            "faculties": faculties,
             "topics": topics,
+            "selected_faculty": selected_faculty,
+            "selected_topic": selected_topic,
             "page_title": "Create a notebook",
         },
     )
@@ -335,40 +469,97 @@ def createRoom(request):
 
 @login_required(login_url="/login/")
 def updateRoom(request, pk):
-    room = get_object_or_404(Room, pk=pk)
+    notebook = get_object_or_404(
+        Room.objects.select_related("topic", "topic__faculty"),
+        pk=pk,
+    )
 
-    if request.user != room.host:
+    if request.user != notebook.host:
         return HttpResponse("You're not allowed here", status=403)
 
-    topics = Topic.objects.order_by("name")
+    faculties = NotebookFaculty.objects.filter(is_active=True).order_by(
+        "display_order", "name"
+    )
+
+    topics = (
+        Topic.objects.select_related("faculty")
+        .filter(faculty__is_active=True)
+        .order_by("faculty__display_order", "name")
+    )
+
+    selected_faculty = request.POST.get("faculty") or (
+        notebook.topic.faculty_id if notebook.topic else ""
+    )
+
+    selected_topic = request.POST.get("topic_id") or (notebook.topic_id or "")
 
     if request.method == "POST":
-        topic_name = request.POST.get("topic", "").strip()
+        faculty_id = request.POST.get("faculty", "").strip()
+        topic_id = request.POST.get("topic_id", "").strip()
+        new_topic_name = request.POST.get("new_topic", "").strip()
         name = request.POST.get("name", "").strip()
         description = request.POST.get("description", "").strip()
 
-        if not topic_name or not name:
+        if not name:
+            messages.error(request, "A notebook title is required.")
+
+        elif not faculty_id:
+            messages.error(request, "Choose a faculty for this notebook.")
+
+        elif topic_id and new_topic_name:
             messages.error(
                 request,
-                "A notebook title and tag are required.",
+                "Choose an existing subject or enter a new subject, not both.",
             )
-        else:
-            topic, _ = Topic.objects.get_or_create(name=topic_name)
 
-            room.name = name
-            room.topic = topic
-            room.description = description
-            room.save()
+        elif not topic_id and not new_topic_name:
+            messages.error(
+                request,
+                "Choose an existing subject or create a new one.",
+            )
+
+        else:
+            faculty = get_object_or_404(
+                NotebookFaculty,
+                pk=faculty_id,
+                is_active=True,
+            )
+
+            if topic_id:
+                topic = get_object_or_404(
+                    Topic,
+                    pk=topic_id,
+                    faculty=faculty,
+                )
+            else:
+                topic = Topic.objects.filter(
+                    faculty=faculty,
+                    name__iexact=new_topic_name,
+                ).first()
+
+                if topic is None:
+                    topic = Topic.objects.create(
+                        faculty=faculty,
+                        name=new_topic_name,
+                    )
+
+            notebook.name = name
+            notebook.topic = topic
+            notebook.description = description
+            notebook.save()
 
             messages.success(request, "Your notebook has been updated.")
-            return redirect("room", pk=room.pk)
+            return redirect("room", pk=notebook.pk)
 
     return render(
         request,
         "base/room_form.html",
         {
+            "faculties": faculties,
             "topics": topics,
-            "room": room,
+            "selected_faculty": selected_faculty,
+            "selected_topic": selected_topic,
+            "room": notebook,
             "page_title": "Edit notebook",
         },
     )
@@ -431,10 +622,13 @@ def updateUser(request):
     return redirect("profiles:settings")
 
 
+# def topicsPage(request):
+#     q = request.GET.get("q") if request.GET.get("q") != None else ""
+#     topics = Topic.objects.filter(name__icontains=q)
+#     return render(request, "base/topics.html", {"topics": topics})
+
 def topicsPage(request):
-    q = request.GET.get("q") if request.GET.get("q") != None else ""
-    topics = Topic.objects.filter(name__icontains=q)
-    return render(request, "base/topics.html", {"topics": topics})
+    return redirect("community")
 
 
 def activitiesPage(request):

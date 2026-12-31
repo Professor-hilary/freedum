@@ -1,0 +1,137 @@
+{% extends "public/base.html" %}
+{% load static %}
+
+{% block title %}{{ topic.name }} — Freedum{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/notebooks.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="notebook-shell">
+
+    <p class="notebook-eyebrow">
+        <a href="{% url 'community' %}">Knowledge library</a>
+        /
+        <a href="{% url 'faculty-detail' topic.faculty.slug %}">
+            {{ topic.faculty.name }}
+        </a>
+        / Subject
+    </p>
+
+    <header class="notebook-heading">
+        <div>
+            <p class="notebook-eyebrow">{{ topic.faculty.name }}</p>
+            <h1>{{ topic.name }}</h1>
+            <p class="notebook-subtitle">
+                Focused notebooks, explanations and community contributions
+                relating to {{ topic.name }}.
+            </p>
+        </div>
+
+        {% if request.user.is_authenticated %}
+            <a class="notebook-button" href="{% url 'create-room' %}">
+                + Create notebook
+            </a>
+        {% endif %}
+    </header>
+
+    <form method="get" class="notebook-search">
+        <input
+            type="search"
+            name="q"
+            value="{{ search_query }}"
+            placeholder="Search notebooks..."
+            aria-label="Search notebooks"
+        >
+        <button type="submit" class="notebook-button">Search</button>
+    </form>
+
+    <div class="notebook-directory-meta">
+        <span>
+            {{ notebook_count }} notebook{{ notebook_count|pluralize }}
+        </span>
+    </div>
+
+    {% if rooms %}
+        <div class="notebook-grid">
+            {% for room in rooms %}
+                <article class="notebook-card">
+
+                    <div class="notebook-card-top">
+                        <span class="notebook-tag">{{ topic.name }}</span>
+                    </div>
+
+                    <h2>
+                        <a href="{% url 'room' room.pk %}">
+                            {{ room.name }}
+                        </a>
+                    </h2>
+
+                    <p class="notebook-card-description">
+                        {{ room.description|default:"A community notebook."|truncatewords:30 }}
+                    </p>
+
+                    <footer class="notebook-card-footer">
+                        <span>
+                            {% if room.host %}
+                                {{ room.host.name|default:room.host.username }}
+                            {% else %}
+                                Freedum contributor
+                            {% endif %}
+                            · {{ room.created|date:"d M Y" }}
+                        </span>
+
+                        <a
+                            class="notebook-card-open"
+                            href="{% url 'room' room.pk %}"
+                        >
+                            Read →
+                        </a>
+                    </footer>
+
+                </article>
+            {% endfor %}
+        </div>
+
+        {% if page_obj.has_other_pages %}
+            <nav class="notebook-pagination" aria-label="Notebook pages">
+                {% if page_obj.has_previous %}
+                    <a href="?q={{ search_query|urlencode }}&page={{ page_obj.previous_page_number }}">
+                        ← Previous
+                    </a>
+                {% endif %}
+
+                <span>
+                    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                </span>
+
+                {% if page_obj.has_next %}
+                    <a href="?q={{ search_query|urlencode }}&page={{ page_obj.next_page_number }}">
+                        Next →
+                    </a>
+                {% endif %}
+            </nav>
+        {% endif %}
+
+    {% else %}
+        <div class="notebook-empty">
+            <h2>No notebooks found.</h2>
+            <p>
+                {% if search_query %}
+                    Try another search term.
+                {% else %}
+                    This subject does not have any notebooks yet.
+                {% endif %}
+            </p>
+
+            {% if request.user.is_authenticated %}
+                <a href="{% url 'create-room' %}" class="notebook-button">
+                    Create the first notebook
+                </a>
+            {% endif %}
+        </div>
+    {% endif %}
+
+</section>
+{% endblock %}

@@ -567,6 +567,100 @@
     color: var(--fd-text-muted, #66717a);
 }
 
+/* =========================================================
+   KNOWLEDGE LIBRARY — FACULTY DIRECTORY
+   ========================================================= */
+
+.notebook-library-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin: 28px 0;
+}
+
+.notebook-library-stats > div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 20px 22px;
+    border: 1px solid var(--fd-border, #deddd7);
+    border-radius: 9px;
+    background: var(--fd-surface, #fff);
+}
+
+.notebook-library-stats strong {
+    color: var(--fd-brand, #173b57);
+    font-size: 1.7rem;
+    line-height: 1.2;
+}
+
+.notebook-library-stats span {
+    color: var(--fd-text-muted, #66717a);
+    font-size: .82rem;
+    font-weight: 650;
+}
+
+.notebook-faculty-card {
+    min-height: 270px;
+}
+
+.notebook-faculty-counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 15px;
+    margin-top: 18px;
+    color: var(--fd-text-muted, #66717a);
+    font-size: .78rem;
+    font-weight: 650;
+}
+
+.notebook-library-back {
+    margin-top: 28px;
+}
+
+.notebook-library-back a {
+    color: var(--fd-brand, #173b57);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.notebook-field select {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    box-sizing: border-box;
+    padding: 0 13px;
+    border: 1px solid var(--fd-border, #deddd7);
+    border-radius: 6px;
+    background: var(--fd-surface, #fff);
+    color: var(--fd-text, #202a32);
+    font: inherit;
+}
+
+.notebook-field select:focus {
+    outline: 3px solid rgba(183, 121, 66, .17);
+    border-color: var(--fd-accent, #b77942);
+}
+
+.notebook-document-taxonomy {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 9px;
+    color: var(--fd-text-muted, #66717a);
+    font-size: .8rem;
+    font-weight: 700;
+}
+
+.notebook-document-taxonomy a {
+    color: var(--fd-brand, #173b57);
+    text-decoration: none;
+}
+
+.notebook-document-taxonomy a:hover {
+    color: var(--fd-accent, #b77942);
+}
+
 /* Responsive */
 
 @media (max-width: 900px) {
@@ -617,6 +711,10 @@
 
     .notebook-pagination {
         flex-wrap: wrap;
+    }
+
+    .notebook-library-stats {
+        grid-template-columns: 1fr;
     }
 }
 

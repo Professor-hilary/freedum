@@ -1,4 +1,3 @@
-
 {% extends "public/base.html" %}
 {% load static %}
 
@@ -16,8 +15,8 @@
             <p class="notebook-eyebrow">Freedum notebook studio</p>
             <h1>{{ page_title }}.</h1>
             <p class="notebook-subtitle">
-                Give your ideas a home. Set a title, choose a topic,
-                and write something worth sharing.
+                Create a focused knowledge contribution within the
+                Freedum academic library.
             </p>
         </div>
     </header>
@@ -28,14 +27,81 @@
             {% csrf_token %}
 
             <div class="notebook-pad-header">
-                <span>New document · Freedum community</span>
+                <span>Freedum knowledge library</span>
                 <h2>Your notebook</h2>
             </div>
 
             <div class="notebook-pad-body">
 
                 <div class="notebook-field">
+                    <label for="notebook-faculty">Faculty</label>
+
+                    <select
+                        id="notebook-faculty"
+                        name="faculty"
+                        required
+                    >
+                        <option value="">Choose a faculty</option>
+
+                        {% for faculty in faculties %}
+                            <option
+                                value="{{ faculty.pk }}"
+                                {% if selected_faculty|stringformat:"s" == faculty.pk|stringformat:"s" %}
+                                    selected
+                                {% endif %}
+                            >
+                                {{ faculty.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+
+                    <small class="notebook-field-hint">
+                        Select the academic discipline this notebook belongs to.
+                    </small>
+                </div>
+
+                <div class="notebook-field">
+                    <label for="notebook-topic">Existing subject</label>
+
+                    <select id="notebook-topic" name="topic_id">
+                        <option value="">Create a new subject instead</option>
+
+                        {% for topic in topics %}
+                            <option
+                                value="{{ topic.pk }}"
+                                {% if selected_topic|stringformat:"s" == topic.pk|stringformat:"s" %}
+                                    selected
+                                {% endif %}
+                            >
+                                {{ topic.faculty.name }} — {{ topic.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+
+                    <small class="notebook-field-hint">
+                        Select an existing subject belonging to the faculty above.
+                    </small>
+                </div>
+
+                <div class="notebook-field">
+                    <label for="notebook-new-topic">Or create a new subject</label>
+
+                    <input
+                        id="notebook-new-topic"
+                        type="text"
+                        name="new_topic"
+                        maxlength="200"
+                        placeholder="e.g. Rust, Accounting, Electronics..."
+                    >
+
+                    <small class="notebook-field-hint">
+                        Leave this blank when selecting an existing subject.
+                    </small>
+                </div>
+
+                <div class="notebook-field">
                     <label for="notebook-name">Notebook title</label>
+
                     <input
                         id="notebook-name"
                         type="text"
@@ -46,65 +112,49 @@
                         placeholder="Give your notebook a clear title..."
                         value="{{ room.name|default:'' }}"
                     >
+
                     <small class="notebook-field-hint">
-                        Choose a title that tells readers what this notebook is about.
+                        Use a specific title describing the knowledge or idea.
                     </small>
                 </div>
 
                 <div class="notebook-field">
-                    <label for="notebook-topic">Topic</label>
-                    <input
-                        id="notebook-topic"
-                        type="text"
-                        name="topic"
-                        list="topic-list"
-                        required
-                        placeholder="e.g. Engineering, Research, Ideas..."
-                        value="{{ room.topic.name|default:'' }}"
-                    >
+                    <label for="notebook-description">Notebook content</label>
 
-                    <datalist id="topic-list">
-                        {% for topic in topics %}
-                            <option value="{{ topic.name }}">
-                        {% endfor %}
-                    </datalist>
-
-                    <small class="notebook-field-hint">
-                        Select an existing topic or enter a new one.
-                    </small>
-                </div>
-
-                <div class="notebook-field">
-                    <label for="notebook-description">Your writing</label>
                     <textarea
                         id="notebook-description"
                         name="description"
-                        rows="12"
-                        placeholder="Start writing here...
+                        rows="16"
+                        placeholder="Begin writing your notebook...
 
-What are you exploring?
-What have you discovered?
-What would you like others to discuss?"
+Explain the subject.
+Develop your ideas.
+Share your findings.
+Give readers something useful to learn."
                     >{{ room.description|default:'' }}</textarea>
 
                     <small class="notebook-field-hint">
-                        This is the opening content readers will see when they open your notebook.
+                        This is the main content readers will see when opening the notebook.
                     </small>
                 </div>
 
                 <div class="notebook-pad-actions">
                     <button type="submit" class="notebook-button">
-                        {% if room %}Save changes{% else %}Create notebook{% endif %}
+                        {% if room %}Save changes{% else %}Publish notebook{% endif %}
                     </button>
 
                     {% if room %}
-                        <a href="{% url 'room' room.pk %}"
-                           class="notebook-button notebook-button-secondary">
+                        <a
+                            href="{% url 'room' room.pk %}"
+                            class="notebook-button notebook-button-secondary"
+                        >
                             Cancel
                         </a>
                     {% else %}
-                        <a href="{% url 'community' %}"
-                           class="notebook-button notebook-button-secondary">
+                        <a
+                            href="{% url 'community' %}"
+                            class="notebook-button notebook-button-secondary"
+                        >
                             Cancel
                         </a>
                     {% endif %}
@@ -114,23 +164,24 @@ What would you like others to discuss?"
         </form>
 
         <aside class="notebook-pad-aside">
-            <p class="notebook-eyebrow">A few pointers</p>
+            <p class="notebook-eyebrow">Writing guidance</p>
             <h3>Make it useful.</h3>
 
             <p>
-                A good notebook gives people enough context to understand
-                the subject and contribute meaningfully.
+                A notebook should be a focused contribution that readers
+                can understand, revisit and discuss.
             </p>
 
             <ul>
-                <li>Use a specific, descriptive title.</li>
-                <li>Choose the closest topic.</li>
-                <li>Explain the idea before inviting discussion.</li>
-                <li>Keep the conversation constructive.</li>
+                <li>Choose the most appropriate faculty.</li>
+                <li>Use an existing subject where possible.</li>
+                <li>Give the notebook a descriptive title.</li>
+                <li>Write useful, substantive content.</li>
+                <li>Keep discussion constructive.</li>
             </ul>
 
             <p>
-                Your notebook will be available in the public Community directory.
+                Your notebook will appear in the public knowledge library.
             </p>
         </aside>
 

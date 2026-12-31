@@ -1,0 +1,130 @@
+{% extends "public/base.html" %}
+{% load static %}
+
+{% block title %}{{ faculty.name }} — Freedum{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/notebooks.css' %}">
+{% endblock %}
+
+{% block content %}
+<section class="notebook-shell">
+
+    <p class="notebook-eyebrow">
+        <a href="{% url 'community' %}">Knowledge library</a>
+        / Faculty
+    </p>
+
+    <header class="notebook-heading">
+        <div>
+            <p class="notebook-eyebrow">Academic faculty</p>
+            <h1>{{ faculty.name }}</h1>
+            <p class="notebook-subtitle">
+                {{ faculty.description|default:"Explore subjects and focused notebooks within this academic discipline." }}
+            </p>
+        </div>
+
+        {% if request.user.is_authenticated %}
+            <a class="notebook-button" href="{% url 'create-room' %}">
+                + Create notebook
+            </a>
+        {% endif %}
+    </header>
+
+    <div class="notebook-directory-meta">
+        <span>
+            {{ subject_count }} subject{{ subject_count|pluralize }}
+        </span>
+        <span>
+            {{ notebook_count }} notebook{{ notebook_count|pluralize }}
+        </span>
+    </div>
+
+    <form method="get" class="notebook-search">
+        <input
+            type="search"
+            name="q"
+            value="{{ search_query }}"
+            placeholder="Search subjects and notebooks..."
+            aria-label="Search subjects"
+        >
+        <button type="submit" class="notebook-button">Search</button>
+    </form>
+
+    {% if topics %}
+        <div class="notebook-grid">
+            {% for topic in topics %}
+                <article class="notebook-card">
+
+                    <div class="notebook-card-top">
+                        <span class="notebook-tag">Subject</span>
+                    </div>
+
+                    <h2>
+                        <a href="{% url 'topic-detail' topic.pk %}">
+                            {{ topic.name }}
+                        </a>
+                    </h2>
+
+                    <p class="notebook-card-description">
+                        Explore focused notebooks and contributions
+                        within {{ topic.name }}.
+                    </p>
+
+                    <footer class="notebook-card-footer">
+                        <span>
+                            {{ topic.page_count }} notebook{{ topic.page_count|pluralize }}
+                        </span>
+
+                        <a
+                            class="notebook-card-open"
+                            href="{% url 'topic-detail' topic.pk %}"
+                        >
+                            Explore →
+                        </a>
+                    </footer>
+
+                </article>
+            {% endfor %}
+        </div>
+
+        {% if page_obj.has_other_pages %}
+            <nav class="notebook-pagination" aria-label="Subject pages">
+                {% if page_obj.has_previous %}
+                    <a href="?q={{ search_query|urlencode }}&page={{ page_obj.previous_page_number }}">
+                        ← Previous
+                    </a>
+                {% endif %}
+
+                <span>
+                    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                </span>
+
+                {% if page_obj.has_next %}
+                    <a href="?q={{ search_query|urlencode }}&page={{ page_obj.next_page_number }}">
+                        Next →
+                    </a>
+                {% endif %}
+            </nav>
+        {% else %}
+            <p class="notebook-library-back">
+                <a href="{% url 'community' %}">← Back to all faculties</a>
+            </p>
+        {% endif %}
+
+    {% else %}
+        <div class="notebook-empty">
+            <h2>No subjects found.</h2>
+            <p>
+                {% if search_query %}
+                    Try another search term.
+                {% else %}
+                    No subjects have been added to this faculty yet.
+                {% endif %}
+            </p>
+            <a href="{% url 'community' %}">Back to faculties</a>
+        </div>
+    {% endif %}
+
+</section>
+{% endblock %}
