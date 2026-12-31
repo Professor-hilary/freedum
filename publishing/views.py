@@ -1,5 +1,6 @@
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -142,11 +143,7 @@ def contributor_dashboard(request):
 
     status_counts = {
         row["status"]: row["total"]
-        for row in queryset.order_by()
-        .values("status")
-        .annotate(
-            total=Count("pk"),
-        )
+        for row in queryset.order_by().values("status").annotate(total=Count("pk"))
     }
 
     status_summary = [
@@ -187,6 +184,23 @@ def contributor_dashboard(request):
         },
     ]
 
+    active_editorial_assignments = EditorialAssignment.objects.filter(
+        profile__user=request.user,
+        revoked_at__isnull=True,
+        division__is_active=True,
+    )
+
+    has_editorial_assignment = active_editorial_assignments.exists()
+
+    is_division_editor = active_editorial_assignments.filter(
+        role=EditorialAssignment.Role.DIVISION_EDITOR,
+    ).exists()
+
+    is_governance_administrator = has_active_governance_role(
+        request.user,
+        GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
+    )
+
     return render(
         request,
         "publishing/workspace/dashboard.html",
@@ -196,6 +210,10 @@ def contributor_dashboard(request):
             "total_articles": paginator.count,
             "status_summary": status_summary,
             "dashboard_metrics": dashboard_metrics,
+            "has_editorial_assignment": has_editorial_assignment,
+            "can_administer_editorial": (
+                is_division_editor or is_governance_administrator
+            ),
         },
     )
 
@@ -327,6 +345,11 @@ def editorial_desk(request):
         division__is_active=True,
     ).exists()
 
+    is_governance_administrator = has_active_governance_role(
+        request.user,
+        GovernanceAssignment.Role.GOVERNANCE_ADMINISTRATOR,
+    )
+
     metrics = [
         {
             "label": "Awaiting assignment",
@@ -376,16 +399,33 @@ def editorial_desk(request):
             "total_articles": paginator.count,
             "metrics": metrics,
             "is_editorial_manager": is_editorial_manager,
+            "can_administer_editorial": (
+                is_editorial_manager or is_governance_administrator
+            ),
         },
     )
 
 
 @login_required
 def editorial_article(request, article_id):
+    editorial_queryset = editorial_articles(actor=request.user)
+    contributor_queryset = contributor_articles(actor=request.user)
+
+    is_editorial_participant = editorial_queryset.filter(
+        pk=article_id,
+    ).exists()
+
     article = get_object_or_404(
-        editorial_articles(actor=request.user),
+        Article.objects.filter(
+            Q(pk__in=editorial_queryset) | Q(pk__in=contributor_queryset)
+        ),
         pk=article_id,
     )
+
+    # Contributors may read their own authorized submissions and feedback.
+    # They must not gain access to editorial POST actions.
+    if request.method == "POST" and not is_editorial_participant:
+        raise Http404
 
     is_division_editor = EditorialAssignment.objects.filter(
         profile__user=request.user,

@@ -19,9 +19,24 @@ Manage editorial appointments and division responsibilities.
             <p class="workspace-eyebrow">FREEDUM GOVERNANCE</p>
             <h1>Editorial administration</h1>
             <p class="workspace-intro">
-                Manage division editors and reviewers while preserving
-                a record of previous appointments.
+                Manage editorial appointments and division responsibilities.
+                Appointment authority follows the Freedum editorial hierarchy.
             </p>
+
+            {% if is_governance_administrator %}
+                <p class="workspace-intro">
+                    As a Governance Administrator, you can appoint and revoke
+                    Division Editors across active editorial divisions.
+                    Division Editors manage Reviewer appointments within
+                    their own divisions.
+                </p>
+            {% else %}
+                <p class="workspace-intro">
+                    As a Division Editor, you can appoint and revoke Reviewers
+                    within your assigned division. You cannot appoint
+                    or revoke Division Editors.
+                </p>
+            {% endif %}
         </div>
 
         <a class="workspace-button"

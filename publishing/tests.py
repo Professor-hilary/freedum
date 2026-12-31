@@ -2477,6 +2477,135 @@ class EditorialWorkspaceViewTests(TestCase):
             reverse("publishing_workspace:dashboard"),
         )
 
+    def test_author_can_open_own_article_while_in_review(self):
+        article = self.create_article(
+            status=Article.Status.IN_REVIEW,
+        )
+
+        self.client.force_login(self.author_user)
+
+        response = self.client.get(
+            self.editorial_article_url(article),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, article.title)
+        self.assertContains(response, "Review history")
+        self.assertFalse(response.context["can_review"])
+        self.assertFalse(response.context["can_assign_reviewer"])
+        self.assertFalse(response.context["can_publish"])
+
+    def test_author_can_read_review_feedback(self):
+        article = self.create_article(
+            status=Article.Status.APPROVED,
+        )
+
+        ArticleReview.objects.create(
+            article=article,
+            review_round=1,
+            reviewer=self.reviewer_profile,
+            decision=ArticleReview.Decision.APPROVED,
+            feedback="The article meets the editorial standard.",
+        )
+
+        self.client.force_login(self.author_user)
+
+        response = self.client.get(
+            self.editorial_article_url(article),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            "The article meets the editorial standard.",
+        )
+
+    def test_author_cannot_submit_editorial_actions_from_read_view(self):
+        article = self.create_article(
+            status=Article.Status.IN_REVIEW,
+        )
+
+        self.client.force_login(self.author_user)
+
+        response = self.client.post(
+            self.editorial_article_url(article),
+            {
+                "action": "submit_review",
+                "decision": ArticleReview.Decision.APPROVED,
+                "feedback": "Unauthorized approval.",
+            },
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+        article.refresh_from_db()
+
+        self.assertEqual(article.status, Article.Status.IN_REVIEW)
+        self.assertFalse(
+            ArticleReview.objects.filter(article=article).exists()
+        )
+
+    def test_assigned_reviewer_can_open_assigned_article(self):
+        article = self.create_article()
+        self.assign_reviewer(article)
+
+        self.client.force_login(self.reviewer_user)
+
+        response = self.client.get(
+            self.editorial_article_url(article),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, article.title)
+        self.assertTrue(response.context["can_review"])
+
+    def test_contributor_dashboard_links_submitted_articles(self):
+        article = self.create_article(
+            status=Article.Status.IN_REVIEW,
+        )
+
+        self.client.force_login(self.author_user)
+
+        response = self.client.get(
+            reverse("publishing_workspace:dashboard"),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            self.editorial_article_url(article),
+        )
+
+    def test_division_editor_sees_editorial_navigation(self):
+        self.client.force_login(self.editor_user)
+
+        response = self.client.get(
+            reverse("publishing_workspace:dashboard"),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            reverse("publishing_workspace:editorial"),
+        )
+        self.assertContains(
+            response,
+            reverse("publishing_workspace:editorial-administration"),
+        )
+
+    def test_reviewer_sees_editorial_desk_navigation(self):
+        self.client.force_login(self.reviewer_user)
+
+        response = self.client.get(
+            reverse("publishing_workspace:dashboard"),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            reverse("publishing_workspace:editorial"),
+        )
+
 
 class RejectedArticleRecoveryTests(TestCase):
     @classmethod

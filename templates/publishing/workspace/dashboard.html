@@ -23,10 +23,26 @@ Your private Freedum publishing workspace.
             </p>
         </div>
 
-        <a class="workspace-button"
-           href="{% url 'publishing_workspace:create' %}">
-            New article
-        </a>
+        <div class="workspace-heading-actions">
+            <a class="workspace-button"
+               href="{% url 'publishing_workspace:create' %}">
+                New article
+            </a>
+
+            {% if has_editorial_assignment %}
+                <a class="workspace-button"
+                   href="{% url 'publishing_workspace:editorial' %}">
+                    Editorial desk
+                </a>
+            {% endif %}
+
+            {% if can_administer_editorial %}
+                <a class="workspace-button"
+                   href="{% url 'publishing_workspace:editorial-administration' %}">
+                    Editorial administration
+                </a>
+            {% endif %}
+        </div>
     </header>
 
     <section class="workspace-overview" aria-label="Article overview">
@@ -86,7 +102,9 @@ Your private Freedum publishing workspace.
                                         {{ article.title }}
                                     </a>
                                 {% else %}
-                                    {{ article.title }}
+                                    <a href="{% url 'publishing_workspace:editorial-article' article.pk %}">
+                                        {{ article.title }}
+                                    </a>
                                 {% endif %}
                             </h3>
 

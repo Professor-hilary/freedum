@@ -24,7 +24,7 @@ Editorial review and publication workspace.
         </div>
 
         <div class="workspace-heading-actions">
-            {% if is_editorial_manager %}
+            {% if can_administer_editorial %}
                 <a class="workspace-button"
                    href="{% url 'publishing_workspace:editorial-administration' %}">
                     Editorial administration
