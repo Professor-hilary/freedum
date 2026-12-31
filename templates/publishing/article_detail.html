@@ -33,7 +33,8 @@
             <h1>{{ article.title }}</h1>
 
             {% if article.summary %}
-                <p class="article-lead">{{ article.summary }}</p>
+                <div class="article-lead freedum-markdown"
+                     data-markdown-content>{{ article.summary }}</div>
             {% endif %}
 
             <div class="article-byline">

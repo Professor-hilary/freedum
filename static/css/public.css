@@ -1,4 +1,3 @@
-
 /* =========================================================
    FREEDUM — PUBLIC EXPERIENCE
    ========================================================= */
@@ -1030,18 +1029,259 @@ a:focus-visible {
     font-size: .82rem;
 }
 
-/* Prevent member actions from overflowing narrow screens. */
-@media (max-width: 600px) {
-    .organization-page .list-group-item > .d-flex > .d-flex {
-        width: 100%;
-        justify-content: flex-start;
-    }
+/* =========================================================
+   FREEDUM — SHARED MARKDOWN PRESENTATION
+   ========================================================= */
 
-    .organization-page .list-group-item > .d-flex > .d-flex > form {
-        max-width: 100%;
-    }
+.freedum-markdown {
+    min-width: 0;
+    color: var(--fd-text);
+    overflow-wrap: anywhere;
+    word-break: normal;
 }
 
+.freedum-markdown > :first-child {
+    margin-top: 0;
+}
+
+.freedum-markdown > :last-child {
+    margin-bottom: 0;
+}
+
+.freedum-markdown p {
+    margin: 0 0 1.2em;
+    line-height: 1.85;
+}
+
+.freedum-markdown h1,
+.freedum-markdown h2,
+.freedum-markdown h3,
+.freedum-markdown h4,
+.freedum-markdown h5,
+.freedum-markdown h6 {
+    margin: 1.65em 0 .65em;
+    color: var(--fd-brand);
+    font-family: var(--fd-font-editorial);
+    font-weight: 600;
+    line-height: 1.3;
+    text-wrap: balance;
+}
+
+.freedum-markdown h1 { font-size: clamp(1.9rem, 4vw, 2.5rem); }
+.freedum-markdown h2 { font-size: clamp(1.55rem, 3vw, 2rem); }
+.freedum-markdown h3 { font-size: 1.4rem; }
+.freedum-markdown h4 { font-size: 1.15rem; }
+.freedum-markdown h5 { font-size: 1rem; }
+.freedum-markdown h6 {
+    font-size: .9rem;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.freedum-markdown a {
+    color: var(--fd-brand);
+    font-weight: 650;
+    text-decoration: underline;
+    text-decoration-color: var(--fd-accent);
+    text-underline-offset: 3px;
+    overflow-wrap: anywhere;
+}
+
+.freedum-markdown a:hover {
+    color: var(--fd-accent);
+}
+
+.freedum-markdown strong {
+    color: var(--fd-text);
+    font-weight: 750;
+}
+
+.freedum-markdown em {
+    font-style: italic;
+}
+
+.freedum-markdown del {
+    color: var(--fd-text-muted);
+    text-decoration-thickness: 1px;
+}
+
+.freedum-markdown ul,
+.freedum-markdown ol {
+    margin: 0 0 1.35em;
+    padding-left: 1.65em;
+    line-height: 1.8;
+}
+
+.freedum-markdown li {
+    margin: .28em 0;
+    padding-left: .2em;
+}
+
+.freedum-markdown li > ul,
+.freedum-markdown li > ol {
+    margin-top: .35em;
+    margin-bottom: .45em;
+}
+
+.freedum-markdown blockquote {
+    margin: 1.8em 0;
+    padding: 12px 22px;
+    border-left: 3px solid var(--fd-accent);
+    border-radius: 0 7px 7px 0;
+    background: var(--fd-surface-muted);
+    color: var(--fd-text-muted);
+}
+
+.freedum-markdown blockquote p:last-child {
+    margin-bottom: 0;
+}
+
+.freedum-markdown hr {
+    height: 1px;
+    margin: 2.4em 0;
+    border: 0;
+    background: var(--fd-border);
+}
+
+.freedum-markdown code {
+    padding: .15em .4em;
+    border: 1px solid var(--fd-border);
+    border-radius: 4px;
+    background: var(--fd-surface-muted);
+    color: var(--fd-brand);
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    font-size: .86em;
+    overflow-wrap: anywhere;
+}
+
+.freedum-markdown pre {
+    max-width: 100%;
+    margin: 1.6em 0;
+    padding: 19px 21px;
+    overflow-x: auto;
+    border: 1px solid var(--fd-border);
+    border-radius: 8px;
+    background: var(--fd-surface-muted);
+    color: var(--fd-text);
+    line-height: 1.65;
+    tab-size: 4;
+}
+
+.freedum-markdown pre code {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font-size: .88rem;
+    overflow-wrap: normal;
+    white-space: pre;
+}
+
+.freedum-markdown table {
+    width: 100%;
+    margin: 1.6em 0;
+    border-collapse: collapse;
+    font-size: .92em;
+    line-height: 1.6;
+}
+
+.freedum-markdown th,
+.freedum-markdown td {
+    min-width: 100px;
+    padding: 11px 14px;
+    border: 1px solid var(--fd-border);
+    text-align: left;
+    vertical-align: top;
+}
+
+.freedum-markdown th {
+    background: var(--fd-surface-muted);
+    color: var(--fd-brand);
+    font-weight: 750;
+}
+
+.freedum-markdown tr:nth-child(even) td {
+    background: color-mix(in srgb, var(--fd-surface-muted) 55%, transparent);
+}
+
+.freedum-markdown img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 1.5em auto;
+    border-radius: 7px;
+}
+
+.freedum-markdown .task-list-item {
+    list-style: none;
+}
+
+.article-lead.freedum-markdown {
+    margin: 24px 0;
+    color: var(--fd-text-muted);
+    font-family: var(--fd-font-editorial);
+    font-size: 1.2rem;
+    line-height: 1.8;
+}
+
+.article-lead.freedum-markdown p {
+    line-height: inherit;
+}
+
+.contributor-article-summary {
+    max-width: 760px;
+    color: var(--fd-text-muted);
+    font-size: .94rem;
+    line-height: 1.75;
+}
+
+.contributor-article-summary p {
+    line-height: inherit;
+}
+
+.editorial-markdown {
+    max-width: 100%;
+    font-family: var(--fd-font-editorial);
+    font-size: 1.04rem;
+    line-height: 1.85;
+}
+
+.editorial-markdown pre {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+.editorial-markdown table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.editorial-markdown details {
+    margin: 1em 0;
+}
+
+.revision-change-summary {
+    margin: 15px 0;
+}
+
+@media (max-width: 640px) {
+    .freedum-markdown pre {
+        padding: 14px;
+        font-size: .82rem;
+    }
+
+    .freedum-markdown th,
+    .freedum-markdown td {
+        min-width: 125px;
+        padding: 9px 11px;
+    }
+
+    .article-lead.freedum-markdown {
+        font-size: 1.08rem;
+    }
+}
 
 @media (max-width: 480px) {
     .publication-search-row {
@@ -1079,6 +1319,15 @@ a:focus-visible {
     }
 
     .organization-page .btn {
+        max-width: 100%;
+    }
+
+    .organization-page .list-group-item > .d-flex > .d-flex {
+        width: 100%;
+        justify-content: flex-start;
+    }
+
+    .organization-page .list-group-item > .d-flex > .d-flex > form {
         max-width: 100%;
     }
 }

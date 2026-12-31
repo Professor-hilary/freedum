@@ -48,13 +48,13 @@ Editorial review workspace for this Freedum article.
 
             {% if article.summary %}
                 <h2>Summary</h2>
-                <p>{{ article.summary }}</p>
+                <div class="freedum-markdown editorial-markdown"
+                     data-markdown-content>{{ article.summary }}</div>
             {% endif %}
 
             <h2>Article content</h2>
-            <div class="editorial-article-content">
-                {{ article.body|linebreaks }}
-            </div>
+            <div class="freedum-markdown editorial-markdown"
+                 data-markdown-content>{{ article.body }}</div>
         </div>
     </section>
 
@@ -201,7 +201,8 @@ Editorial review workspace for this Freedum article.
                                 {{ review.get_decision_display }}
                             </p>
                             {% if review.feedback %}
-                                <p>{{ review.feedback|linebreaks }}</p>
+                                <div class="freedum-markdown editorial-markdown"
+                                     data-markdown-content>{{ review.feedback }}</div>
                             {% endif %}
                             <p>
                                 <small>{{ review.created_at|date:"M j, Y H:i" }}</small>
@@ -240,21 +241,22 @@ Editorial review workspace for this Freedum article.
                             </p>
 
                             {% if revision.change_summary %}
-                                <p>
+                                <div class="revision-change-summary">
                                     <strong>Change summary:</strong>
-                                    {{ revision.change_summary }}
-                                </p>
+                                    <div class="freedum-markdown editorial-markdown"
+                                         data-markdown-content>{{ revision.change_summary }}</div>
+                                </div>
                             {% endif %}
 
                             {% if revision.summary %}
-                                <p>{{ revision.summary }}</p>
+                                <div class="freedum-markdown editorial-markdown"
+                                     data-markdown-content>{{ revision.summary }}</div>
                             {% endif %}
 
                             <details>
                                 <summary>View this revision's content</summary>
-                                <div class="editorial-article-content">
-                                    {{ revision.body|linebreaks }}
-                                </div>
+                                <div class="freedum-markdown editorial-markdown"
+                                     data-markdown-content>{{ revision.body }}</div>
                             </details>
                         </div>
                     </article>
@@ -291,7 +293,8 @@ Editorial review workspace for this Freedum article.
                             </p>
 
                             {% if event.note %}
-                                <p>{{ event.note|linebreaks }}</p>
+                                <div class="freedum-markdown editorial-markdown"
+                                     data-markdown-content>{{ event.note }}</div>
                             {% endif %}
 
                             <p>

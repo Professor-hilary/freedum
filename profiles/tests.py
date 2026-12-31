@@ -477,3 +477,42 @@ class PublicContributorPublicationHistoryTests(TestCase):
             [article.pk for article in articles],
             [newer.pk, older.pk],
         )
+
+    def test_published_article_link_uses_public_article_route(self):
+        article = self.create_article(
+            title="Linked Public Contribution",
+            slug="linked-public-contribution",
+        )
+
+        response = self.client.get(
+            reverse(
+                "profiles:public_detail",
+                kwargs={"username": self.user.username},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        article_url = reverse(
+            "publishing:article-detail",
+            kwargs={"slug": article.slug},
+        )
+
+        self.assertContains(response, f'href="{article_url}"')
+        self.assertNotContains(
+            response,
+            f'href="/publications/{article.slug}/"',
+        )
+
+    def test_public_contributor_profile_uses_public_design_system(self):
+        response = self.client.get(
+            reverse(
+                "profiles:public_detail",
+                kwargs={"username": self.user.username},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "profiles/detail.html")
+        self.assertContains(response, 'class="public-shell"')
+        self.assertContains(response, "Published contributions")

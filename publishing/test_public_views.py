@@ -224,3 +224,20 @@ class PublicArticleViewTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
+
+    def test_article_summary_is_passed_to_shared_markdown_renderer(self):
+        summary = "A **formatted** summary with `inline code`."
+        self.published_article.summary = summary
+        self.published_article.save(update_fields=["summary"])
+
+        response = self.client.get(
+            reverse(
+                "publishing:article-detail",
+                kwargs={"slug": self.published_article.slug},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'class="article-lead freedum-markdown"')
+        self.assertContains(response, 'data-markdown-content')
+        self.assertContains(response, summary)
