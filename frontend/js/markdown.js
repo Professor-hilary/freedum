@@ -1,19 +1,15 @@
 
 const LATEX_COMMAND_PATTERN =
-    /\\(?:sum|int|frac|sqrt|prod|lim|left|right|alpha|beta|gamma|theta|pi|sigma|omega|cdot|times|infty|begin|end)\b/;
+    /\\(?:sum|int|frac|sqrt|prod|lim|left|right|alpha|beta|gamma|theta|pi|sigma|omega|cdot|times|infty|begin|end|partial|nabla|mathbb|mathbf|text|overline|hat|log|exp)\b/;
 
 function isMathExpression(source) {
-    return LATEX_COMMAND_PATTERN.test(source) || /[_^]/.test(source);
+    return (
+        LATEX_COMMAND_PATTERN.test(source) ||
+        /[_^]/.test(source) ||
+        /\b[A-Za-z]\s*=/.test(source)
+    );
 }
 
-/**
- * Normalise common Markdown pasted from external sources.
- *
- * - Preserve intentional fenced code blocks.
- * - Correct indentation accidentally added before emphasis.
- * - Accept standalone square-bracket LaTeX display notation.
- * - Convert LaTeX bracket delimiters to dollar delimiters.
- */
 export function normalizeMarkdownSource(source) {
     const lines = String(source ?? "")
         .replace(/\r\n?/g, "\n")
@@ -48,33 +44,28 @@ export function normalizeMarkdownSource(source) {
             continue;
         }
 
-        // Never rewrite the contents of a fenced code block.
         if (fenceCharacter !== null) {
             output.push(line);
             continue;
         }
 
-        // Accept the square-bracket display notation sometimes
-        // used when copying mathematical expressions.
-        if (trimmed === "[") {
+        // Normalize standalone square-bracket math blocks.
+        if (trimmed === "[" || trimmed === "\\[") {
+            const closing = trimmed === "[" ? "]" : "\\]";
             let closingIndex = index + 1;
 
             while (
                 closingIndex < lines.length &&
-                lines[closingIndex].trim() !== "]" &&
-                lines[closingIndex].trim() !== ""
+                lines[closingIndex].trim() !== closing
             ) {
                 closingIndex += 1;
             }
 
-            if (
-                closingIndex < lines.length &&
-                lines[closingIndex].trim() === "]"
-            ) {
+            if (closingIndex < lines.length) {
                 const expression = lines
                     .slice(index + 1, closingIndex)
-                    .map((item) => item.trim())
-                    .join(" ");
+                    .join(" ")
+                    .trim();
 
                 if (isMathExpression(expression)) {
                     output.push(`$$ ${expression} $$`);
@@ -84,21 +75,16 @@ export function normalizeMarkdownSource(source) {
             }
         }
 
-        // Convert standalone LaTeX display delimiters into a
-        // single-line representation that survives ProseMirror's
-        // Markdown parse-and-serialize cycle.
-        if (trimmed === "\\[" || trimmed === "\\]") {
-            output.push("$$");
-            continue;
-        }
-
-        // Convert inline LaTeX delimiters.
+        // Normalize inline LaTeX delimiters.
         let normalized = line
-            .replace(/\\\((.+?)\\\)/g, "$$$1$$")
-            .replace(/\\\[([^\n]+?)\\\]/g, "$$$$ $1 $$$$");
+            .replace(/\\\((.+?)\\\)/g, (_, expression) =>
+                `$${expression}$`,
+            )
+            .replace(/\\\[([^\n]+?)\\\]/g, (_, expression) =>
+                `$$ ${expression} $$`,
+            );
 
-        // Markdown copied from external sources occasionally has
-        // indentation before a complete emphasis paragraph.
+        // Remove accidental indentation before emphasis paragraphs.
         const indentedEmphasis = normalized.match(
             /^ {4,}(\*{1,2}|_{1,2})(?=\S).+\1\s*$/,
         );
@@ -113,12 +99,7 @@ export function normalizeMarkdownSource(source) {
     return output.join("\n");
 }
 
-/**
- * Only intercept clipboard text when it appears to contain
- * Markdown or mathematical notation. Ordinary text remains
- * under ProseMirror's normal paste handling.
- */
 export function looksLikeMarkdown(source) {
-    return /(?:^\s{0,3}(?:#{1,6}\s|>\s|[-*+]\s|\d+[.)]\s|```|~~~)|^\s{4,}(?:\*{1,2}|_{1,2}).+(?:\*{1,2}|_{1,2})\s*$|\*\*|__|~~|`|!\[|\[[^\]]+\]\(|^\s*\$\$|\\\[|\\\(|\\[A-Za-z]+(?:\{|\b))/m
+    return /(?:^\s{0,3}(?:#{1,6}\s|>\s|[-*+]\s|\d+[.)]\s|```|~~~)|^\s{4,}(?:\*{1,2}|_{1,2}).+(?:\*{1,2}|_{1,2})\s*$|\*\*|__|~~|`|!\[|\[[^\]]+\]\(|^\s*\$\$|^\s*\\\[|\\\(|\\[A-Za-z]+(?:\{|\b))/m
         .test(String(source ?? ""));
 }

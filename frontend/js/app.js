@@ -71,6 +71,7 @@ window.FreedumMarkdown = Object.freeze({
 // Markdown content rendering
 // --------------------------------------------------
 
+
 function renderMarkdownContent(root = document) {
     const elements = [];
 
@@ -86,16 +87,33 @@ function renderMarkdownContent(root = document) {
     );
 
     elements.forEach((element) => {
-        if (element.dataset.markdownRendered === "true") {
+        // Preserve the original Markdown independently of rendered HTML.
+        if (!Object.prototype.hasOwnProperty.call(
+            element.dataset,
+            "markdownSource"
+        )) {
+            element.dataset.markdownSource = element.textContent ?? "";
+        }
+
+        const source = element.dataset.markdownSource;
+        const sourceVersion = source;
+
+        // Skip only when this exact source has already been rendered.
+        if (
+            element.dataset.markdownRendered === "true" &&
+            element.dataset.markdownRenderedSource === sourceVersion
+        ) {
             return;
         }
 
-        const source = element.textContent ?? "";
-
         element.innerHTML = window.FreedumMarkdown.render(source);
+
         element.dataset.markdownRendered = "true";
+        element.dataset.markdownRenderedSource = sourceVersion;
     });
 }
+
+
 
 // --------------------------------------------------
 // Freedum writing editor integration
